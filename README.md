@@ -27,6 +27,11 @@ resumes from the last checkpoint (`--resume`).
 
 Dependency order: `E0_standard` → `src.precompute_fomixup` → E4 / E5 / A1–A4.
 
+**Step-by-step walkthrough of the notebook:** [`docs/colab_walkthrough.html`](docs/colab_walkthrough.html)
+explains every cell, what `train_eval()` does inside training and evaluation, each method's per-batch recipe,
+storage and resuming, and the output folder. GitHub shows HTML as source: download the file and open it in a
+browser (the diagrams need an internet connection to render).
+
 ## Extension: colour-aware frequency mixing
 `CLAUDE.md` §14 and the last cells of the notebook: Phase 0 diagnosis (`python -m src.colour_groups --out OUT`,
 no GPU), then E5-CA / E6-CA (`configs/E5_fd_at_ca.yaml`, `configs/E6_dat_ca.yaml`), which mix only the luminance

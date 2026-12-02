@@ -1,0 +1,775 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* standalone page: the reset the Claude artifact viewer normally supplies */
+:root { color-scheme: light; }
+body { margin: 0; }
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+</style>
+<title>Inside colab_runner_v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: sticky contents rail on the left, one reading column on the right; stacks to one column on phones.
+   Colour follows German road signs: mandatory blue = structure, prohibition red = attacks, priority amber = caution. */
+:root {
+  --bg: #f5f6f9;
+  --surface: #ffffff;
+  --ink: #172033;
+  --muted: #586378;
+  --line: #dce1ea;
+  --accent: #1f4fa8;
+  --accent-soft: #e6edf9;
+  --red: #b42323;
+  --red-soft: #fbeaea;
+  --amber: #9a6410;
+  --amber-soft: #fbf1df;
+  --green: #2c7a4b;
+  --green-soft: #e5f3ea;
+  --code-bg: #eef1f6;
+  --font-display: "Barlow Semi Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1420; --surface: #161d2b; --ink: #e5e9f1; --muted: #9ba6b9; --line: #29334a;
+    --accent: #84aefc; --accent-soft: #1b2944; --red: #ff8a80; --red-soft: #3a1d1f;
+    --amber: #e6b552; --amber-soft: #352a14; --green: #6fcf97; --green-soft: #17301f; --code-bg: #1b2334;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1420; --surface: #161d2b; --ink: #e5e9f1; --muted: #9ba6b9; --line: #29334a;
+  --accent: #84aefc; --accent-soft: #1b2944; --red: #ff8a80; --red-soft: #3a1d1f;
+  --amber: #e6b552; --amber-soft: #352a14; --green: #6fcf97; --green-soft: #17301f; --code-bg: #1b2334;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 64px;
+}
+a { color: var(--accent); text-underline-offset: 2px; }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+code, pre, .mono { font-family: var(--font-mono); font-size: 0.86em; }
+code { background: var(--code-bg); padding: 0.08em 0.35em; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: var(--code-bg); padding: 12px 14px; border-radius: 6px; overflow-x: auto; line-height: 1.5; margin: 0; }
+pre code { background: none; padding: 0; font-size: 1em; overflow-wrap: normal; }
+h1, h2, h3, h4 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 2.9rem); font-weight: 700; letter-spacing: 0.005em; }
+h2 { font-size: 1.75rem; font-weight: 700; }
+h3 { font-size: 1.3rem; font-weight: 600; }
+h4 { font-size: 1.05rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+p { margin: 0; }
+ul, ol { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-display); font-weight: 600; font-size: 0.98rem; letter-spacing: 0.02em; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+
+.shell { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 48px; }
+.rail { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 20px); align-self: start; padding-top: 36px; max-height: calc(100vh - 40px); overflow-y: auto; }
+.rail h4 { margin-bottom: 10px; }
+.rail ol { list-style: none; padding: 0; gap: 2px; font-size: 0.9rem; }
+.rail a { display: block; padding: 4px 10px; border-left: 2px solid var(--line); color: var(--muted); text-decoration: none; }
+.rail a:hover { color: var(--ink); border-left-color: var(--accent); }
+.rail .sub a { padding-left: 22px; font-size: 0.85rem; }
+main { min-width: 0; display: grid; gap: 56px; padding-top: 36px; }
+section { display: grid; gap: 18px; min-width: 0; scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 16px); }
+.prose { max-width: 70ch; display: grid; gap: 12px; }
+.lede { font-size: 1.12rem; color: var(--muted); max-width: 66ch; }
+.eyebrow { font-family: var(--font-display); font-weight: 600; font-size: 0.85rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+.hero { display: grid; gap: 14px; padding-bottom: 8px; border-bottom: 3px solid var(--accent); }
+.hero-meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font-family: var(--font-mono); font-size: 0.78rem; padding: 3px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+.chip.red { background: var(--red-soft); color: var(--red); }
+.chip.amber { background: var(--amber-soft); color: var(--amber); }
+.chip.green { background: var(--green-soft); color: var(--green); }
+
+/* Places: three columns that wrap */
+.places { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.place { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; gap: 6px; min-width: 0; }
+.place .path { font-family: var(--font-mono); font-size: 0.85rem; color: var(--accent); overflow-wrap: anywhere; }
+.place p { font-size: 0.92rem; color: var(--muted); }
+
+/* Step cards for notebook cells */
+.steps { display: grid; gap: 16px; }
+.step { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; display: grid; gap: 14px; min-width: 0; }
+.step-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 14px; }
+.cell-no { font-family: var(--font-display); font-weight: 700; font-size: 0.9rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--surface); background: var(--accent); padding: 2px 9px; border-radius: 4px; }
+.cell-no.optional { background: var(--muted); }
+.step-head h3 { flex: 1 1 260px; }
+.step-body { display: grid; gap: 12px; }
+.kv { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 16px; font-size: 0.95rem; }
+.kv dt { font-family: var(--font-display); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.85rem; padding-top: 2px; }
+.kv dd { margin: 0; min-width: 0; }
+.note { border-left: 3px solid var(--amber); background: var(--amber-soft); padding: 10px 14px; border-radius: 0 6px 6px 0; font-size: 0.93rem; }
+.note.red { border-left-color: var(--red); background: var(--red-soft); }
+.note.blue { border-left-color: var(--accent); background: var(--accent-soft); }
+.note strong { color: var(--ink); }
+
+/* Per-batch recipe */
+.recipe { counter-reset: r; list-style: none; padding: 0; display: grid; gap: 8px; }
+.recipe > li { counter-increment: r; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: start; }
+.recipe > li::before { content: counter(r); font-family: var(--font-display); font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 50%; width: 26px; height: 26px; display: grid; place-items: center; font-size: 0.9rem; }
+.recipe .atk { color: var(--red); font-weight: 600; }
+
+.method-grid { display: grid; gap: 16px; }
+.method { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; display: grid; gap: 12px; min-width: 0; }
+.method-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: baseline; }
+.method-head h3 { flex: 1 1 240px; }
+.formula { font-family: var(--font-mono); font-size: 0.88rem; background: var(--code-bg); padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: pre; }
+
+.mermaid-wrap { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; overflow-x: auto; }
+pre.mermaid { background: transparent; padding: 0; text-align: center; }
+
+.tree { font-family: var(--font-mono); font-size: 0.84rem; line-height: 1.55; }
+.tree .c { color: var(--muted); }
+
+.timeline { list-style: none; padding: 0; display: grid; gap: 0; border-left: 2px solid var(--line); margin-left: 6px; }
+.timeline li { position: relative; padding: 0 0 16px 22px; }
+.timeline li::before { content: ""; position: absolute; left: -7px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); }
+.timeline li.bad::before { border-color: var(--red); background: var(--red-soft); }
+.timeline li.good::before { border-color: var(--green); background: var(--green-soft); }
+.timeline .t { font-family: var(--font-display); font-weight: 600; }
+
+footer { color: var(--muted); font-size: 0.88rem; border-top: 1px solid var(--line); padding-top: 18px; }
+
+@media (max-width: 900px) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .rail { position: static; max-height: none; padding-top: 24px; border-bottom: 1px solid var(--line); padding-bottom: 16px; }
+  .rail ol { columns: 2; column-gap: 16px; display: block; }
+  .rail li { break-inside: avoid; }
+  main { padding-top: 28px; }
+}
+@media (max-width: 520px) {
+  .rail ol { columns: 1; }
+  .kv { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .kv dd { margin-bottom: 8px; }
+  .step, .method { padding: 16px; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="rail" aria-label="Contents">
+    <h4>Contents</h4>
+    <ol>
+      <li><a href="#big-picture">1. The big picture</a></li>
+      <li><a href="#places">2. Where things live</a></li>
+      <li><a href="#setup">3. Setup cells 1–7</a></li>
+      <li class="sub"><a href="#cell1">Cell 1 · Settings</a></li>
+      <li class="sub"><a href="#cell2">Cell 2 · GPU check</a></li>
+      <li class="sub"><a href="#cell3">Cell 3 · Code</a></li>
+      <li class="sub"><a href="#cell4">Cell 4 · Storage</a></li>
+      <li class="sub"><a href="#cell5">Cell 5 · Data</a></li>
+      <li class="sub"><a href="#cell6">Cell 6 · Helpers</a></li>
+      <li class="sub"><a href="#cell7">Cell 7 · Self-test</a></li>
+      <li><a href="#train-eval">4. One train_eval() call</a></li>
+      <li class="sub"><a href="#train">Training, src.train</a></li>
+      <li class="sub"><a href="#eval">Evaluation, src.evaluate</a></li>
+      <li><a href="#methods">5. What each method does per batch</a></li>
+      <li><a href="#tier1">6. Tier 1, cell by cell</a></li>
+      <li><a href="#later">7. Tiers 2–5</a></li>
+      <li><a href="#colour">8. Colour-aware extension</a></li>
+      <li><a href="#sync">9. Storage and resuming</a></li>
+      <li><a href="#outputs">10. Output folder map</a></li>
+      <li><a href="#order">11. Running order</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <header class="hero">
+      <span class="eyebrow">GTSRB · FreqDebias-AT vs DAT · Google Colab</span>
+      <h1>Inside colab_runner_v2</h1>
+      <p class="lede">A step-by-step account of what happens when you run the notebook: what each cell starts, what the scripts do inside, which files they write, and how a run survives a Colab disconnect.</p>
+      <div class="hero-meta">
+        <span class="chip">notebooks/colab_runner_v2.ipynb</span>
+        <span class="chip">49 cells</span>
+        <span class="chip">ResNet-18 · 32×32</span>
+        <span class="chip red">L∞ ε = 8/255</span>
+        <span class="chip amber">60 epochs</span>
+      </div>
+    </header>
+
+    <!-- 1 -->
+    <section id="big-picture">
+      <span class="eyebrow">Section 1</span>
+      <h2>The big picture</h2>
+      <div class="prose">
+        <p>The notebook does no maths itself. Each code cell calls one of the project's Python scripts (<code>src/*.py</code>) as a separate process with <code>python -m src.&lt;name&gt;</code>. The scripts do the work: download data, train, attack, evaluate, write tables. The notebook only decides the order and shows you the output.</p>
+        <p>Three machines are involved. GitHub holds the code. The Colab virtual machine (VM) runs it on a GPU and writes results to its local disk. A private Hugging Face dataset (or Google Drive as a fallback) keeps a copy of every result, because the Colab VM and its disk are deleted when the session ends.</p>
+      </div>
+      <div class="mermaid-wrap">
+<pre class="mermaid">
+flowchart LR
+  GH["GitHub repository<br/>code + configs"] -- "cell 3: clone or reset" --> REPO
+  subgraph VM["Colab VM, deleted at session end"]
+    REPO["Code<br/>/content/repo"]
+    DATA["Raw GTSRB images<br/>/content/data"]
+    OUT["All results<br/>/content/out"]
+    REPO -- "python -m src.*" --> OUT
+    DATA --> OUT
+  end
+  OUT -- "push: every 10 min and after each step" --> HF["Hugging Face dataset<br/>or Google Drive"]
+  HF -- "cell 4: pull at session start" --> OUT
+</pre>
+      </div>
+      <div class="prose">
+        <p>A full session therefore always has the same shape:</p>
+        <ol>
+          <li><strong>Setup (cells 1–6)</strong>: settings, GPU check, fetch code, connect storage and pull old results, prepare data, define helpers. Every session, about 5–10 minutes.</li>
+          <li><strong>Run cells</strong>: each one calls <code>train_eval("&lt;experiment&gt;")</code>, which trains, evaluates, uploads and prints a summary. These are the hours-long cells.</li>
+          <li><strong>Aggregate</strong>: <code>src.aggregate</code> turns every finished run into thesis tables and figures.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 2 -->
+    <section id="places">
+      <span class="eyebrow">Section 2</span>
+      <h2>Where things live</h2>
+      <div class="places">
+        <div class="place">
+          <h3>Code</h3>
+          <span class="path">/content/repo</span>
+          <p>A clone of the GitHub repository, reset to the latest <code>main</code> every session. Edits made here are thrown away; change code on GitHub.</p>
+        </div>
+        <div class="place">
+          <h3>Raw data</h3>
+          <span class="path">/content/data</span>
+          <p>The official GTSRB archives (about 370 MB), downloaded and checked with MD5. Needed only to build the 32×32 caches and the corrupted test set.</p>
+        </div>
+        <div class="place">
+          <h3>Results</h3>
+          <span class="path">/content/out</span>
+          <p>Called <code>OUT</code> everywhere. Split files, caches, checkpoints, logs, metrics, tables, figures. Training writes here because the local disk is fast.</p>
+        </div>
+        <div class="place">
+          <h3>Persistent copy</h3>
+          <span class="path">hf:&lt;your-user&gt;/gtsrb-freq-robust-runs</span>
+          <p>Private Hugging Face dataset, or <code>/content/drive/MyDrive/gtsrb_freq_robust</code> if Hugging Face is not set up. Mirrors <code>OUT</code>.</p>
+        </div>
+      </div>
+      <div class="note blue"><strong>Why not write straight to Drive?</strong> Training writes a checkpoint every epoch and a log line every epoch. Writing those over a network file system slows training and can corrupt files if the connection drops. So everything is written locally, and a separate sync step copies changed files to storage (NOTES.md N20).</div>
+    </section>
+
+    <!-- 3 -->
+    <section id="setup">
+      <span class="eyebrow">Section 3</span>
+      <h2>Setup cells 1–7 (every session)</h2>
+      <p class="prose">Run these top to bottom at the start of every session, including after a disconnect. All of them are safe to re-run; anything already done is skipped.</p>
+
+      <div class="steps">
+        <article class="step" id="cell1">
+          <div class="step-head"><span class="cell-no">Cell 1</span><h3>Settings and the run() / py() helpers</h3><span class="chip">seconds</span></div>
+          <div class="step-body">
+            <dl class="kv">
+              <dt>Sets</dt>
+              <dd><code>STORAGE = "auto"</code> (Hugging Face if an <code>HF_TOKEN</code> secret exists, else Drive), <code>HF_REPO_NAME</code>, <code>DRIVE_DIR</code>, <code>REPO_URL</code>, <code>BRANCH = "main"</code>, <code>SYNC_INTERVAL_MIN = 10</code>. Paths: <code>REPO</code>, <code>DATA</code>, <code>OUT</code> under <code>/content</code>.</dd>
+              <dt>Defines</dt>
+              <dd><code>run(*cmd)</code> starts a command with <code>subprocess.Popen</code> from the repository folder, streams its output into the cell as it arrives, and raises an error if the exit code is not 0, which stops the notebook. <code>py("src.train", …)</code> is short for <code>run(python, "-m", "src.train", …)</code>.</dd>
+              <dt>Also</dt>
+              <dd>Sets <code>PYTHONUNBUFFERED=1</code> (live output) and <code>PYTHONIOENCODING=utf-8</code> (tables contain ∞ and ±). <code>SMOKE</code> is an empty list on Colab; it becomes <code>["--smoke"]</code> only in the repository's own notebook test.</dd>
+              <dt>Why</dt>
+              <dd>Every script runs in its own process, so a crash in one step cannot leave half-loaded models in the notebook's memory, and a failed step can never be silently skipped.</dd>
+            </dl>
+          </div>
+        </article>
+
+        <article class="step" id="cell2">
+          <div class="step-head"><span class="cell-no">Cell 2</span><h3>GPU check</h3><span class="chip">seconds</span></div>
+          <div class="step-body">
+            <dl class="kv">
+              <dt>Does</dt>
+              <dd>Imports torch and checks <code>torch.cuda.is_available()</code>. Prints the GPU name (normally Tesla T4) and the torch version, or stops with the fix: Runtime → Change runtime type → T4 GPU → Save.</dd>
+              <dt>Why</dt>
+              <dd>Adversarial training runs the network many times per batch (Section 5). On a CPU one run would take days.</dd>
+            </dl>
+          </div>
+        </article>
+
+        <article class="step" id="cell3">
+          <div class="step-head"><span class="cell-no">Cell 3</span><h3>Get the code and install AutoAttack</h3><span class="chip">~1 min</span></div>
+          <div class="step-body">
+            <ol>
+              <li>If <code>/content/repo</code> exists: <code>git fetch origin main</code>, then <code>git reset --hard origin/main</code>. Otherwise <code>git clone</code>. Either way the VM now has exactly the latest GitHub code.</li>
+              <li>Prints the commit (<code>code version: 9e16312 …</code>). Every run also stores this commit in its <code>env.json</code> and <code>metrics.json</code>, so each result can be traced to the code that produced it.</li>
+              <li><code>pip install --no-deps -r requirements-colab.txt</code> installs only AutoAttack, pinned to one commit. <code>--no-deps</code> guarantees that Colab's own torch, torchvision and numpy are not replaced.</li>
+              <li>Imports every package the project uses (torch, torchvision, numpy, scipy, scikit-learn, pandas, matplotlib, yaml, tqdm, PIL, huggingface_hub, autoattack) so a broken install fails here, not three hours into training.</li>
+            </ol>
+          </div>
+        </article>
+
+        <article class="step" id="cell4">
+          <div class="step-head"><span class="cell-no">Cell 4</span><h3>Connect persistent storage and pull old results</h3><span class="chip">~1 min</span></div>
+          <div class="step-body">
+            <ol>
+              <li><strong>Hugging Face first.</strong> Reads the <code>HF_TOKEN</code> Colab secret, calls <code>whoami()</code> to check it, and creates the private dataset <code>&lt;user&gt;/gtsrb-freq-robust-runs</code> if it does not exist. Wrong or read-only tokens print a specific reason and the fix.</li>
+              <li><strong>Drive as fallback.</strong> If Hugging Face is not usable, mounts Google Drive (sign-in popup) and uses <code>DRIVE_DIR</code>.</li>
+              <li><strong>Neither works:</strong> the cell stops. Training without storage would lose everything at the next disconnect.</li>
+              <li>Writes two environment variables that every script reads: <code>OUT_SYNC</code> (<code>hf:user/repo</code> or <code>dir:/path</code>) and <code>OUT_SYNC_INTERVAL = 600</code> seconds.</li>
+              <li>Runs <code>python -m src.storage pull</code>: copies every file that is in storage but missing locally. It never overwrites a local file. Large files are skipped here and fetched later only when a step needs them: model checkpoints (<code>runs/*/*/checkpoints/*.pt</code>) and the corrupted-test arrays (<code>data_cache/gtsrb_c/*</code>).</li>
+            </ol>
+            <div class="note">After a disconnect this cell is what brings your finished runs back: logs, metrics, the split and the caches are restored, so status and aggregation work immediately.</div>
+          </div>
+        </article>
+
+        <article class="step" id="cell5">
+          <div class="step-head"><span class="cell-no">Cell 5</span><h3>Data: download, track split, 32×32 caches</h3><span class="chip">~5 min first time</span><span class="chip green">src.make_split</span></div>
+          <div class="step-body">
+            <ol>
+              <li><strong>Training cache.</strong> If <code>data_cache/train32.pt</code> was pulled from storage and has the right version, it is reused. Otherwise the official GTSRB training archive is downloaded from the dataset's own server, checked against its MD5, and its 39,209 images are resized to 32×32 (bilinear, antialias) and stored as one uint8 tensor with labels and file names.</li>
+              <li><strong>Track split</strong> (only once, ever). A file name <code>TTTTT_IIIII.ppm</code> carries a track ID: about 30 consecutive photos of the same physical sign. Per class, 10 % of the tracks (at least one, random seed 1234) go to validation. Result: <strong>35,219 training images (1,174 tracks)</strong> and <strong>3,990 validation images (133 tracks)</strong>. Saved as <code>split/train.txt</code> and <code>split/val.txt</code>. If these files exist they are read, never recomputed.</li>
+              <li><strong>Leak check.</strong> Stops if any (class, track) pair appears in both splits. A random image split would put near-identical photos of one sign in both sets and inflate validation accuracy.</li>
+              <li><strong>Normalisation statistics.</strong> Per-channel mean and standard deviation of the training split, saved to <code>split/stats.json</code>. The model's first layer uses them, so attacks work directly on images in [0, 1].</li>
+              <li><strong>Fixed evaluation files.</strong> <code>split/aa_subset.txt</code> (test indices 0–1999, used by AutoAttack and the patch attack) and <code>split/class_names.json</code> (the 43 official names).</li>
+              <li><strong>Test cache.</strong> The 12,630 official test images, resized the same way, stored as <code>data_cache/test32.pt</code>. Used only for final evaluation, never for training or model selection.</li>
+              <li>Pushes the new files to storage.</li>
+            </ol>
+          </div>
+        </article>
+
+        <article class="step" id="cell6">
+          <div class="step-head"><span class="cell-no">Cell 6</span><h3>Helper functions</h3><span class="chip">seconds</span></div>
+          <div class="step-body">
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+                <tbody>
+                  <tr><td><code>train_eval(exp, seed=0)</code></td><td>Runs <code>src.train … --resume</code>, then <code>src.evaluate</code>, then <code>src.storage push</code>, then <code>show()</code>. Section 4 follows one call in detail.</td></tr>
+                  <tr><td><code>show(exp, seed)</code></td><td>Prints the headline metrics from <code>metrics.json</code> (clean, FGSM, PGD-20, PGD-100, CW∞, AutoAttack, corruption mean, best epoch, seconds per epoch) and the sanity-check result, in red if any check failed.</td></tr>
+                  <tr><td><code>status()</code></td><td>One line per run folder: epochs done, <code>DONE</code> or partial, last validation PGD-20, test clean, PGD-20 and AutoAttack.</td></tr>
+                  <tr><td><code>show_image(path)</code></td><td>Displays a figure (Fo-Mixup grid, DAT grid) in the notebook.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p>The cell ends by calling <code>status()</code>, so right after setup you see what is already finished.</p>
+          </div>
+        </article>
+
+        <article class="step" id="cell7">
+          <div class="step-head"><span class="cell-no optional">Cell 7</span><h3>Optional self-test</h3><span class="chip">~3 min, off by default</span></div>
+          <div class="step-body">
+            <p>With <code>RUN_SELF_TEST = True</code>: runs the unit tests (track split, FFT round trip, Fo-Mixup, attacks stay inside ε, dual BatchNorm, storage, corruptions) and a 2-batch <em>smoke</em> run of E0, E3, E5 and E6 in a scratch folder with syncing switched off. Use it after a code change, before spending GPU hours. It never touches your results.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 4 -->
+    <section id="train-eval">
+      <span class="eyebrow">Section 4</span>
+      <h2>What one <code>train_eval()</code> call does</h2>
+      <p class="prose">Every run cell is a call like <code>train_eval("E6_dat")</code> or <code>train_eval("E3_base", seed=1)</code>. It runs four commands in order. The first two are where all the time goes.</p>
+<pre><code>python -m src.train    --config configs/E6_dat.yaml --seed 0 --data /content/data --out /content/out --resume
+python -m src.evaluate --exp E6_dat --seed 0 --data /content/data --out /content/out
+python -m src.storage  push --out /content/out
+show("E6_dat", 0)</code></pre>
+
+      <h3 id="train">Training, <code>src.train</code></h3>
+      <div class="steps">
+        <article class="step">
+          <div class="step-head"><span class="cell-no">A</span><h3>Before the first epoch</h3></div>
+          <ol class="recipe">
+            <li><strong>Config.</strong> Reads <code>configs/_defaults.yaml</code> (shared by every experiment: 60 epochs, LR drops at 40 and 50, SGD lr 0.1, momentum 0.9, weight decay 5e-4, batch 128, ε 8/255, step 2/255, EAEG K = 5, β = 15, label smoothing 0.5 for the shared base) plus the experiment's own file, e.g. <code>configs/E6_dat.yaml</code>.</li>
+            <li><strong>Already finished?</strong> With <code>--resume</code>, if <code>runs/E6_dat/seed0/DONE</code> exists for the same number of epochs, it prints <em>training already complete … nothing to do</em> and exits. That is why re-running a finished cell costs nothing.</li>
+            <li><strong>Data.</strong> Loads the 32×32 caches and the split files. Each training item is a dictionary: <code>x</code> (augmented: random crop with 3-pixel reflect padding, rotation up to 10°, brightness/contrast jitter with probability 0.5, never a flip), <code>x_orig</code> (the same image without augmentation, used by DAT's generator), <code>y</code>, <code>idx</code> (used to look up Fo-Mixup masks), and for Fo-Mixup a random <code>x_partner</code> of the same class.</li>
+            <li><strong>Model.</strong> CIFAR-style ResNet-18: a normalisation layer (from <code>stats.json</code>), a 3×3 first convolution, no max-pool, four stages of residual blocks (64, 128, 256, 512 channels), global average pooling, a 43-way linear head. For E4, E5 and E6 every BatchNorm has two sets of parameters and statistics, A and B; test time always uses A.</li>
+            <li><strong>Method.</strong> Builds the training recipe for the experiment (Section 5). Fo-Mixup methods also load <code>data_cache/fomixup_masks.pt</code> and refuse to start if it is missing or was made by a smoke run.</li>
+            <li><strong>Optimiser.</strong> SGD, a step scheduler (×0.1 at epochs 40 and 50) and a <code>GradScaler</code> for fp16 mixed precision. The training forward/backward pass runs in fp16; attacks, all Fourier arithmetic and all evaluation run in float32.</li>
+            <li><strong>Resume.</strong> With <code>--resume</code> it first asks storage for <code>checkpoints/last.pt</code> (a new Colab session has an empty disk). If found, it restores the model, optimiser, scheduler, GradScaler, DAT generator and its optimiser, the epoch, the best score so far, the training hours and every random-number state, then trims <code>train_log.csv</code> to that epoch. You see <em>resumed from epoch 7 (best 51.80 @ 6)</em>.</li>
+          </ol>
+        </article>
+
+        <article class="step">
+          <div class="step-head"><span class="cell-no">B</span><h3>Every epoch</h3></div>
+          <ol class="recipe">
+            <li><strong>Shuffle.</strong> A fresh data loader whose order depends only on (seed, epoch), so a resumed run sees the same order it would have seen.</li>
+            <li><strong>Batches.</strong> About 276 batches of 128 images. For each batch the method's <code>train_step</code> generates its attacks or mixed images, computes the loss and makes one optimiser step. A non-finite loss stops the run with the batch and loss values.</li>
+            <li><strong>Learning-rate step</strong> at the end of the epoch.</li>
+            <li><strong>Validation.</strong> Clean accuracy on all 3,990 validation images every epoch. PGD-20 accuracy (ε 8/255, step 2/255, random start, float32, BatchNorm A) every 2 epochs and at the last epoch.</li>
+            <li><strong>Model selection.</strong> If the selection score beats the best so far, writes <code>checkpoints/best.pt</code>. The score is validation PGD-20 for adversarially trained models and validation clean accuracy for E0 and E4. Reported results always come from <code>best.pt</code>, never from the last epoch.</li>
+            <li><strong>Log.</strong> Rewrites <code>train_log.csv</code> with the new row: epoch, learning rate, train loss, train accuracy, validation clean, validation PGD-20, seconds, whether it is a new best, and the method's own loss terms.</li>
+            <li><strong>Checkpoint.</strong> Writes <code>checkpoints/last.pt</code> with everything needed to continue. The file is written to a temporary name first and then renamed, so a crash mid-write cannot leave a broken checkpoint.</li>
+            <li><strong>Print</strong> the epoch line, for example <code>[E2_trades s0] epoch 42/60 lr 0.0100 … val_pgd20 71.35 * (90s)</code>. The <code>*</code> marks a new best.</li>
+            <li><strong>Sync.</strong> If at least 10 minutes have passed since the last upload, starts a background upload of changed files. Training does not wait for it.</li>
+          </ol>
+        </article>
+
+        <article class="step">
+          <div class="step-head"><span class="cell-no">C</span><h3>After the last epoch</h3></div>
+          <p>Writes the <code>DONE</code> marker (<code>epochs 60 best_epoch 54 best_pgd20 72.76 train_hours 1.49</code>) and makes a blocking upload, so the finished run is in storage before evaluation starts.</p>
+          <div class="note blue">Why validation PGD-20 jumps after epoch 40: the learning rate drops from 0.1 to 0.01 and the model settles into a better minimum. In your TRADES log it went from about 65 to 71 in two epochs.</div>
+        </article>
+      </div>
+
+      <h3 id="eval">Evaluation, <code>src.evaluate</code></h3>
+      <div class="prose">
+        <p>Loads <code>best.pt</code> (fetching it from storage if this is a new session), puts the model in float32 evaluation mode with BatchNorm A, and loads the 12,630 test images. It then runs the protocol below in this order. After every single metric it saves <code>metrics.json</code> and <code>eval_flags.pt</code> (one correct/incorrect flag per test image per attack). If the session dies, the next run skips everything already there, which matters most for AutoAttack.</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Order</th><th>Metric</th><th>Exact setting</th><th>Images</th></tr></thead>
+          <tbody>
+            <tr><td class="num">1</td><td>Clean</td><td>No attack</td><td class="num">12,630</td></tr>
+            <tr><td class="num">2</td><td>FGSM</td><td>One signed-gradient step of size ε = 8/255</td><td class="num">12,630</td></tr>
+            <tr><td class="num">3</td><td>PGD-20</td><td>20 steps of 2/255, random start, cross-entropy</td><td class="num">12,630</td></tr>
+            <tr><td class="num">4</td><td>PGD-100</td><td>As PGD-20 with 100 steps</td><td class="num">12,630</td></tr>
+            <tr><td class="num">5</td><td>CW∞</td><td>30 PGD steps on the CW margin loss (κ = 0)</td><td class="num">12,630</td></tr>
+            <tr><td class="num">6</td><td>ε sweep</td><td>PGD-20 at ε = 2, 4, 8, 12, 16 /255, step ε/4</td><td class="num">12,630</td></tr>
+            <tr><td class="num">7</td><td>Per class</td><td>Clean and PGD-20 per class from the saved flags; safety classes (Stop, Yield, No entry, speed limits) copied into <code>metrics.json</code></td><td class="num">12,630</td></tr>
+            <tr><td class="num">8</td><td>Patch</td><td>Square patch of 4, 6 and 8 px inside the central 24×24, location seeded by image index, 100 steps of 0.05, maximise cross-entropy</td><td class="num">2,000</td></tr>
+            <tr><td class="num">9</td><td>Corruptions</td><td>6 corruptions × 5 severities applied at original resolution, then resized; 30 arrays built once and cached in storage</td><td class="num">12,630 × 30</td></tr>
+            <tr><td class="num">10</td><td>AutoAttack</td><td>APGD-CE, APGD-T, FAB-T and Square, each run alone on the same images; an image counts as robust only if it survives all four</td><td class="num">2,000</td></tr>
+            <tr><td class="num">11</td><td>Cost</td><td>Latency at batch 1 (mean of 200 runs after 20 warm-ups) and throughput at batch 256, on GPU and CPU</td><td class="num">random input</td></tr>
+            <tr><td class="num">12</td><td>Sanity checks</td><td>Gradient-masking checks, below</td><td class="num">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="prose">
+        <p><strong>Why AutoAttack runs its four attacks separately.</strong> Each attack's result is check-pointed on its own, so a disconnect during Square does not repeat APGD. It also gives the per-attack numbers the sanity checks need. In your TRADES log the four took 44 s, 285 s, 567 s and 700 s: about 27 minutes, the longest part of evaluation.</p>
+        <p><strong>The four sanity checks</strong> (CLAUDE.md §7.1). A failure is printed in red and stored in <code>metrics.json</code>.</p>
+        <ul>
+          <li>PGD-100 ≤ PGD-20 + 0.5: more attack steps must not help the model.</li>
+          <li>AutoAttack ≤ PGD-20 on the same 2,000 images + 0.5: the stronger attack must not do worse.</li>
+          <li>Square (black-box) ≥ AutoAttack − 0.5: if a black-box attack beats the gradient attacks, the gradients are probably hiding something.</li>
+          <li>ε-sweep accuracy never rises as ε grows.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 5 -->
+    <section id="methods">
+      <span class="eyebrow">Section 5</span>
+      <h2>What each method does per batch</h2>
+      <p class="prose">This is the inside of <code>train_step</code> for each experiment. All attacks run with the model switched to evaluation mode and in float32; the model goes back to training mode for the loss. <span class="mono">f(·)</span> is the network, <span class="mono">x′</span> an attacked image, CE cross-entropy, KL the Kullback–Leibler divergence.</p>
+
+      <div class="method-grid">
+        <article class="method">
+          <div class="method-head"><h3>E0 · Standard</h3><span class="chip">src/methods/standard.py</span></div>
+          <ol class="recipe"><li>Forward the augmented batch, loss <code>CE(f(x), y)</code>, one SGD step. No attacks, no label smoothing.</li></ol>
+        </article>
+
+        <article class="method">
+          <div class="method-head"><h3>E1 · PGD-AT (Madry)</h3><span class="chip">src/methods/pgd_at.py</span></div>
+          <ol class="recipe">
+            <li><span class="atk">PGD-10 attack</span>: random start in the ε-ball, 10 steps of 2/255 maximising CE → <code>x′</code>.</li>
+            <li>Loss <code>CE(f(x′), y)</code> on the attacked images only, one SGD step.</li>
+          </ol>
+        </article>
+
+        <article class="method">
+          <div class="method-head"><h3>E2 · TRADES</h3><span class="chip">src/methods/trades.py</span></div>
+          <ol class="recipe">
+            <li><span class="atk">TRADES attack</span>: start at <code>x + 0.001·N(0, I)</code>, 10 steps maximising <code>KL(f(x) ‖ f(x′))</code>.</li>
+            <li>Loss <code>CE(f(x), y) + 6 · KL</code>, one SGD step.</li>
+          </ol>
+        </article>
+
+        <article class="method">
+          <div class="method-head"><h3>E3 · Base-AT, the shared base</h3><span class="chip">src/methods/base_at.py</span></div>
+          <ol class="recipe">
+            <li><span class="atk">EAEG attack</span> (DAT's efficient attack): start at <code>x + 0.001·N(0, I)</code>, then 5 steps of 2/255 that increase <code>CE(f(x′), y) + 15 · KL(f(x) ‖ f(x′))</code>, each step projected back into ±8/255 and [0, 1].</li>
+            <li>Loss <code>L_AT(x) = CE(f(x), y) + 15 · KL(f(x) ‖ f(x′))</code>: be right on the clean image and give the same prediction on the attacked one. CE uses label smoothing 0.5, as in the official DAT code (NOTES.md N4).</li>
+          </ol>
+          <p class="prose">E5 and E6 contain exactly this EAEG and <code>L_AT</code>. They only add a second branch, so comparing them with E3 isolates the effect of that branch.</p>
+        </article>
+
+        <article class="method">
+          <div class="method-head"><h3>E5 · FreqDebias-AT (Arm A)</h3><span class="chip">src/methods/fd.py</span><span class="chip">src/fomixup.py</span></div>
+          <ol class="recipe">
+            <li><strong>Pick a band mask.</strong> For each image, one of its three stored masks <code>B</code> (from step 8.3) at random.</li>
+            <li><strong>Fo-Mixup.</strong> Per colour channel: <code>F = fftshift(fft2(x))</code>, amplitude <code>A</code>, phase <code>P</code>. Mix the amplitude with the same-class partner's amplitude outside the mask, add slight multiplicative noise, keep the image's own phase, transform back and clip to [0, 1]:</li>
+          </ol>
+          <div class="formula">Â = A_i ⊙ B + ((1 − ξ)·A_i + ξ·A_j) ⊙ (1 − B)      ξ ~ U(0, 1)
+Â = max(0, p ⊙ Â)                                 p ~ N(1, 0.1²)
+x̃ = clip( real( ifft2( ifftshift( Â · exp(i·P_i) ) ) ) )</div>
+          <ol class="recipe" start="3" style="counter-reset: r 2">
+            <li><strong>Confidence sampling.</strong> Forward all x̃ through BatchNorm B without gradients, compute the prediction entropy, keep the 64 of 128 with the lowest entropy. The rest are left out of every x̃ term.</li>
+            <li><span class="atk">EAEG on x</span> (BatchNorm A) and <span class="atk">EAEG on the kept x̃</span> (BatchNorm B).</li>
+            <li><strong>Loss</strong>, one SGD step:</li>
+          </ol>
+          <div class="formula">L_FD = 0.5·( L_AT(x) + L_AT(x̃) )
+     + 1.0 · KL( σ(f(x̃)/4) ‖ σ(f(x)/4) )        prediction consistency, τ = 4
+     + 0.1 · JS( CAM(x), CAM(x̃) )                 attention consistency on the 4×4 class map</div>
+          <p class="prose">The CAM is the final 512×4×4 feature map weighted by the head's row for the true class: 16 numbers showing where the network looks. The extra columns in <code>train_log.csv</code> are <code>l_at_x</code>, <code>l_at_xtilde</code>, <code>l_consistency</code>, <code>l_att</code>.</p>
+        </article>
+
+        <article class="method">
+          <div class="method-head"><h3>E4 · FreqDebias-Clean</h3><span class="chip">src/methods/fd.py, adversarial: false</span></div>
+          <ol class="recipe"><li>Exactly E5 with no attacks: every <code>L_AT(v)</code> becomes <code>CE(f(v), y)</code>. Tests whether Fo-Mixup alone gives any adversarial robustness (H2). It keeps label smoothing 0.5 from the shared defaults (NOTES.md N25).</li></ol>
+        </article>
+
+        <article class="method">
+          <div class="method-head"><h3>E6 · DAT (Arm B)</h3><span class="chip">src/methods/dat.py</span><span class="chip">src/aag.py</span></div>
+          <ol class="recipe">
+            <li><span class="atk">EAEG on x</span> with BatchNorm A → <code>x′</code>.</li>
+            <li><strong>Generate an amplitude.</strong> Take the un-augmented image <code>x_orig</code>, its full 2-D FFT (amplitude <code>A</code>, phase <code>P</code>). The generator, a 4-hidden-layer MLP ported from the official DAT code, takes 100 random numbers plus the classifier's 43 logits on <code>x_orig</code> and outputs a sigmoid amplitude <code>A_G</code> of size 3×32×32.</li>
+            <li><strong>Mix and invert.</strong> <code>A_mix = λ·A_G + (1 − λ)·A</code> with λ ~ U(0, 1) per image; inverse FFT with the original phase; clip to [0, 1]; a random 3-pixel crop (the official code also flips; this project never flips signs). Result: <code>x̂</code>.</li>
+            <li><span class="atk">EAEG on x̂</span> with BatchNorm B → <code>x̂′</code>.</li>
+            <li><strong>Classifier step</strong> that decreases <code>L_DAT = 0.5·(L_AT(x) + L_AT(x̂)) + 2·JS(f(x), f(x̂))</code>.</li>
+            <li><strong>Generator step.</strong> Freeze the classifier, recompute <code>L_DAT</code> with the graph attached to the generator, and step the generator's own SGD (lr 0.1) on <code>−L_DAT</code>, so the generator learns amplitudes that make the classifier's job harder.</li>
+          </ol>
+          <p class="prose">Its <code>last.pt</code> also stores the generator and its optimiser, so a resumed DAT run continues with the same generator.</p>
+        </article>
+      </div>
+
+      <h3>Why some runs are slower</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Run</th><th>Network passes per batch (approx.)</th><th class="num">Measured s/epoch</th><th>Main cost</th></tr></thead>
+          <tbody>
+            <tr><td>E0</td><td>1 forward, 1 backward</td><td class="num">≈ 30</td><td>—</td></tr>
+            <tr><td>E4</td><td>3 forward (one without gradients), 1 backward</td><td class="num">30</td><td>FFTs</td></tr>
+            <tr><td>E1</td><td>11 forward, 11 backward</td><td class="num">81</td><td>10 attack steps</td></tr>
+            <tr><td>E2</td><td>13 forward, 11 backward</td><td class="num">90</td><td>10 attack steps</td></tr>
+            <tr><td>E3</td><td>8 forward, 6 backward</td><td class="num">152</td><td>5 attack steps</td></tr>
+            <tr><td>E5</td><td>about 17 forward, 11 backward (x̃ branch at half batch)</td><td class="num">—</td><td>two EAEG attacks</td></tr>
+            <tr><td>E6</td><td>about 21 forward, 12 backward, plus the generator</td><td class="num">—</td><td>two EAEG attacks + generator step</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="prose" style="color: var(--muted); font-size: 0.9rem">Measured values come from your logs. E3's 152 s does not fit its pass count (it does less work than E2); check the <code>gpu</code> field in each <code>metrics.json</code> before comparing costs across runs.</p>
+    </section>
+
+    <!-- 6 -->
+    <section id="tier1">
+      <span class="eyebrow">Section 6</span>
+      <h2>Tier 1, cell by cell (seed 0)</h2>
+      <p class="prose">Tier 1 alone is a complete thesis result: the standard model, the shared base and both arms. Run the cells in this order; each depends on the ones before.</p>
+      <div class="steps">
+        <article class="step">
+          <div class="step-head"><span class="cell-no">8.1</span><h3>E0, standard training</h3><span class="chip">~0.5 h + ~1 h eval</span></div>
+          <dl class="kv">
+            <dt>Runs</dt><dd><code>train_eval("E0_standard")</code></dd>
+            <dt>First time</dt><dd>Its evaluation also builds the 30 corrupted test arrays (<code>data_cache/gtsrb_c/</code>) and the corruption figures; later runs reuse them from storage.</dd>
+            <dt>Why</dt><dd>The undefended reference (clean ~99 %, near-zero robustness under AutoAttack) and the frozen model that picks the Fo-Mixup bands in 8.3.</dd>
+          </dl>
+        </article>
+        <article class="step">
+          <div class="step-head"><span class="cell-no">8.2</span><h3>E3, the shared adversarial base</h3><span class="chip">~2.5 h + ~1–1.5 h eval</span></div>
+          <dl class="kv">
+            <dt>Runs</dt><dd><code>train_eval("E3_base")</code></dd>
+            <dt>Why</dt><dd>The control for both arms. Its seconds per epoch were used to plan the remaining tiers (Milestone 2).</dd>
+          </dl>
+        </article>
+        <article class="step">
+          <div class="step-head"><span class="cell-no">8.3</span><h3>Fo-Mixup band masks and grid</h3><span class="chip">~5–10 min</span><span class="chip green">src.precompute_fomixup</span></div>
+          <div class="step-body">
+            <p>For every one of the 35,219 training images, in batches of 256 on the GPU:</p>
+            <ol class="recipe">
+              <li>FFT of each channel, shifted so the zero frequency sits at (16, 16). The spectrum is cut into <strong>144 segments</strong>: 12 rings by distance from the centre × 12 angle sectors of 15°, folded by 180° so each mask stays symmetric and the inverse FFT stays real.</li>
+              <li>Mean of <code>log(1 + A)</code> per segment, averaged over the three channels, then <strong>1-D K-means into 8 clusters</strong> (20 iterations, started at the quantiles).</li>
+              <li>For each cluster, keep only its frequencies and transform back: 8 band-only images per training image.</li>
+              <li>Run the frozen <strong>E0</strong> model on the 8 images, compute the loss, keep the <strong>3 clusters with the highest loss</strong>.</li>
+              <li>Store each image's segment-to-cluster map (144 bytes) and its 3 chosen clusters in <code>data_cache/fomixup_masks.pt</code>.</li>
+              <li>Draw <code>figures/fomixup_grid.png</code> (16 signs: original, partner, x̃ at ξ = 0.25, 0.5, 0.75, mask) and show it. Check that every sign stays readable.</li>
+            </ol>
+            <div class="note">Needed by E4, E5, E5-CA and ablations A1–A4. Run it once, after E0.</div>
+          </div>
+        </article>
+        <article class="step">
+          <div class="step-head"><span class="cell-no">8.4</span><h3>E5, FreqDebias-AT</h3><span class="chip">~3–5 h + ~1–1.5 h eval</span></div>
+          <dl class="kv"><dt>Runs</dt><dd><code>train_eval("E5_fd_at")</code>. Per-batch recipe in Section 5.</dd></dl>
+        </article>
+        <article class="step">
+          <div class="step-head"><span class="cell-no">8.5</span><h3>E6, DAT, then the DAT grid</h3><span class="chip">~4–6 h + ~1–1.5 h eval</span></div>
+          <dl class="kv">
+            <dt>Runs</dt><dd><code>train_eval("E6_dat")</code>, then <code>src.make_grids --which dat</code>, which loads the trained generator from E6's checkpoint and draws <code>figures/dat_grid.png</code> (16 signs at λ = 0.25, 0.5, 0.75).</dd>
+          </dl>
+        </article>
+        <article class="step">
+          <div class="step-head"><span class="cell-no">8.6</span><h3>Tables and figures</h3><span class="chip">~1 min</span><span class="chip green">src.aggregate</span></div>
+          <div class="step-body">
+            <p>Reads every <code>runs/*/seed*/metrics.json</code> and writes to <code>results/</code>, then shows <code>table_main</code>. With several seeds each value is mean ± standard deviation and the seed count is shown.</p>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>File</th><th>Content</th></tr></thead>
+                <tbody>
+                  <tr><td><code>table_main</code></td><td>Clean, FGSM, PGD-20, PGD-100, CW∞, AutoAttack, Patch-6px. Bold = best among adversarially trained models (E0 and E4 excluded).</td></tr>
+                  <tr><td><code>table_corruption</code></td><td>Clean, mean over all corruptions, mean per corruption.</td></tr>
+                  <tr><td><code>table_safety_classes</code></td><td>Clean and PGD-20 for Stop, Yield, No entry and the speed limits.</td></tr>
+                  <tr><td><code>table_cost</code></td><td>Seconds per epoch, training hours, latency, throughput.</td></tr>
+                  <tr><td><code>table_ablation</code>, <code>table_colour_aware</code></td><td>Each variant against its parent, with differences.</td></tr>
+                  <tr><td><code>table_colour_groups</code>, <code>table_colour_drop</code></td><td>Accuracy per sign colour and paired bootstrap differences (Section 8).</td></tr>
+                  <tr><td>Figures</td><td><code>fig_eps_curve.png</code>, <code>fig_corruption_severity.png</code>, <code>fig_train_curves.png</code>.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </article>
+        <article class="step">
+          <div class="step-head"><span class="cell-no">8.7</span><h3>Environment record</h3><span class="chip">once</span></div>
+          <p>Saves <code>pip freeze</code> to <code>env/requirements.lock.txt</code> and uploads it. With the versions, GPU name and commit stored in every <code>metrics.json</code>, this is the reproducibility record for the thesis.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 7 -->
+    <section id="later">
+      <span class="eyebrow">Section 7</span>
+      <h2>Tiers 2–5</h2>
+      <p class="prose">Each tier cell is a loop of <code>train_eval</code> calls. A loop is safe to re-run after a disconnect: finished runs print <em>nothing to do</em>, finished metrics are skipped, and the interrupted run resumes from its last checkpoint.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tier</th><th>Cell runs</th><th>Estimate</th><th>Answers</th></tr></thead>
+          <tbody>
+            <tr><td>2</td><td>E1, E2, E4 (seed 0)</td><td>~14–16 h</td><td>Standard baselines (H1 vs TRADES, PGD-AT) and H2</td></tr>
+            <tr><td>3</td><td>E3, E5, E6 × seeds 1, 2</td><td>~30–35 h</td><td>Error bars on the core comparison</td></tr>
+            <tr><td>4</td><td>A1–A6 (seed 0)</td><td>~35–40 h</td><td>Why the arms differ: band targeting (A1, A2, H4), CAM loss (A3), confidence sampling (A4), BatchNorm split (A5), learned generator (A6)</td></tr>
+            <tr><td>5</td><td>E1, E2 × seeds 1, 2</td><td>~20 h</td><td>Error bars on the baselines</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="prose">A seed changes the weight initialisation, the data order and all attack and mixing noise; the split and the test set stay fixed. The last cell of the main notebook, <strong>Status and final push</strong>, prints <code>status()</code>, compares storage with the local disk and uploads anything not yet uploaded. Run it before you close a session.</p>
+    </section>
+
+    <!-- 8 -->
+    <section id="colour">
+      <span class="eyebrow">Section 8</span>
+      <h2>Colour-aware extension (cells 39–48)</h2>
+      <p class="prose">E5 and E6 perturb the amplitude of the R, G and B channels separately, which also shifts a sign's colour. The colour-aware variants convert the image to YCbCr (BT.601 full range, <code>src/color.py</code>), apply the same amplitude mix to the luminance Y only, keep Cb and Cr, and convert back.</p>
+      <div class="steps">
+        <article class="step">
+          <div class="step-head"><span class="cell-no">Phase 0</span><h3>Diagnosis</h3><span class="chip">~1 min, no GPU</span><span class="chip green">src.colour_groups</span></div>
+          <div class="step-body">
+            <p>Reads <code>eval_flags.pt</code> of every evaluated seed-0 run and the test labels, groups the 43 classes by sign colour (red 30 classes, blue 33–40, yellow 12, white 6, 32, 41, 42) and writes:</p>
+            <ul>
+              <li><code>table_colour_groups</code>: clean and PGD-20 per colour group per method.</li>
+              <li><code>table_colour_drop</code>: each method minus its reference (E5 and E6 vs E3, E4 vs E0, CA variants vs their parents) per group, with 95 % paired bootstrap intervals (2,000 resamples over the same test images), plus Δ red+blue and the colour gap = Δ red+blue − Δ white.</li>
+            </ul>
+            <p>The verdict says <em>motivation SUPPORTED</em> only if red+blue really drop <strong>and</strong> drop more than white, both intervals below 0 (NOTES.md N24).</p>
+          </div>
+        </article>
+        <article class="step">
+          <div class="step-head"><span class="cell-no">Phase 1</span><h3>Visual check</h3><span class="chip">~1 min</span></div>
+          <p><code>src.make_grids --which ca</code> draws <code>figures/colour_aware_grid.png</code>: per class the original, its partner, Fo-Mixup in RGB and in YCbCr, a DAT-style mix in RGB and in YCbCr, and the mask. The colour-aware columns must keep red, blue and yellow.</p>
+        </article>
+        <article class="step">
+          <div class="step-head"><span class="cell-no">Phase 2</span><h3>Train E5-CA and E6-CA</h3><span class="chip">~5–6 h each</span></div>
+          <p><code>train_eval("E5_fd_at_ca")</code> and <code>train_eval("E6_dat_ca")</code>. The configs are copies of E5 and E6 with two keys added: <code>color_space: ycbcr</code> and <code>chroma_protect: 1.0</code>. E5-CA reuses E5's masks; E6-CA's generator outputs one channel (the Y amplitude).</p>
+        </article>
+        <article class="step">
+          <div class="step-head"><span class="cell-no">Phase 3</span><h3>Comparison tables</h3><span class="chip">~1 min</span></div>
+          <p>Re-runs <code>src.aggregate</code> and shows <code>table_colour_aware</code> (overall metrics vs the parent), <code>table_colour_groups</code> and <code>table_colour_drop</code>.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 9 -->
+    <section id="sync">
+      <span class="eyebrow">Section 9</span>
+      <h2>Storage and resuming after a disconnect</h2>
+      <div class="prose">
+        <p><code>src/storage.py</code> keeps <code>/content/out</code> and storage in step. It remembers the size and modification time of every file it has uploaded (<code>.sync_manifest.json</code>), so each push sends only new or changed files.</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>When</th><th>What happens</th></tr></thead>
+          <tbody>
+            <tr><td>Session start (cell 4)</td><td><code>pull</code>: copies missing files from storage, never overwrites. Checkpoints and corruption arrays are skipped until needed.</td></tr>
+            <tr><td>A script needs a large file</td><td><code>ensure()</code>: fetches just that file, e.g. <code>last.pt</code> when resuming, <code>best.pt</code> before evaluation, E0's <code>best.pt</code> for the masks.</td></tr>
+            <tr><td>During training</td><td>After each epoch, a background upload if 10 minutes have passed since the last one. Upload errors are printed and retried later; they never stop training.</td></tr>
+            <tr><td>End of training, end of evaluation, end of <code>train_eval</code></td><td>A blocking upload, so nothing finished is left only on the VM.</td></tr>
+            <tr><td>Every 6th upload, and at the end of training</td><td>On Hugging Face, the dataset's commit history is squashed so storage does not fill with old checkpoint versions.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>What a disconnect looks like</h3>
+      <ul class="timeline">
+        <li><span class="t">Epoch 7 of E2 finishes.</span> <code>last.pt</code> is written locally; a background upload sends it to storage.</li>
+        <li class="bad"><span class="t">Colab disconnects during epoch 8.</span> The VM and its disk are gone, including any epochs finished since the last upload.</li>
+        <li><span class="t">You reconnect and run cells 1–6.</span> Cell 4 pulls logs and metrics; cell 6 shows E2 as partial.</li>
+        <li><span class="t">You re-run the same Tier cell.</span> Finished runs say <em>nothing to do</em>. For E2, <code>src.train --resume</code> fetches <code>last.pt</code>, restores every state including random numbers, and prints <em>resumed from epoch 7</em>.</li>
+        <li class="good"><span class="t">Training continues at epoch 8</span>, with the same data order it would have had.</li>
+      </ul>
+      <div class="note"><strong>How much can be lost:</strong> at most the epochs since the last upload, about 10 minutes plus the epoch in progress. Evaluation loses at most the metric in progress, because every finished metric is saved and uploaded.</div>
+    </section>
+
+    <!-- 10 -->
+    <section id="outputs">
+      <span class="eyebrow">Section 10</span>
+      <h2>Output folder map</h2>
+      <div class="table-wrap" style="padding: 14px 16px">
+<pre class="tree" style="background: transparent; padding: 0">OUT/  (/content/out, mirrored in storage)
+├── split/            train.txt  val.txt  stats.json  aa_subset.txt  class_names.json
+├── env/              requirements.lock.txt
+├── data_cache/       train32.pt  test32.pt  fomixup_masks.pt
+│   └── gtsrb_c/      30 corrupted test arrays (.npy) + labels   <span class="c"># fetched on demand</span>
+├── figures/          fomixup_grid.png  dat_grid.png  colour_aware_grid.png
+│   └── corruptions/  one grid per corruption (5 signs × 5 severities)
+├── runs/
+│   └── E6_dat/seed0/
+│       ├── config.yaml       <span class="c"># exact settings used</span>
+│       ├── env.json          <span class="c"># commit, torch, python, GPU</span>
+│       ├── train_log.csv     <span class="c"># one row per epoch</span>
+│       ├── DONE              <span class="c"># written when training finishes</span>
+│       ├── checkpoints/      last.pt  best.pt   <span class="c"># fetched on demand</span>
+│       ├── metrics.json      <span class="c"># every test metric + sanity checks</span>
+│       ├── eval_flags.pt     <span class="c"># per-image correct/incorrect for each attack</span>
+│       ├── per_class.csv  corruptions.csv  patch.csv
+└── results/          table_*.md / .csv   fig_*.png</pre>
+      </div>
+    </section>
+
+    <!-- 11 -->
+    <section id="order">
+      <span class="eyebrow">Section 11</span>
+      <h2>Running order and dependencies</h2>
+      <div class="mermaid-wrap">
+<pre class="mermaid">
+flowchart TD
+  S["Cells 1-6: setup, every session"] --> E0["8.1 E0 standard"]
+  S --> E3["8.2 E3 base"]
+  S --> E6["8.5 E6 DAT"]
+  S --> T2a["Tier 2: E1, E2"]
+  E0 --> M["8.3 Fo-Mixup masks"]
+  M --> E5["8.4 E5 FreqDebias-AT"]
+  M --> E4["Tier 2: E4"]
+  M --> A14["Tier 4: A1-A4"]
+  M --> E5CA["Phase 2: E5-CA"]
+  E6 --> A56["Tier 4: A5, A6"]
+  E6 --> E6CA["Phase 2: E6-CA"]
+  E3 --> P0["Phase 0 diagnosis"]
+  E5 --> P0
+  E6 --> P0
+  E5 --> AGG["8.6 / Phase 3: aggregate"]
+  E6 --> AGG
+  E3 --> AGG
+</pre>
+      </div>
+      <div class="prose">
+        <p>The one hard dependency is <strong>E0 → masks → anything with Fo-Mixup</strong>. Everything else can run in any order after setup. Aggregation can run at any time; it simply uses whatever is evaluated so far.</p>
+      </div>
+    </section>
+
+    <footer>
+      Based on <code>notebooks/colab_runner_v2.ipynb</code> and the scripts in <code>src/</code> at commit 9e16312. Settings and their sources are in CLAUDE.md; every adaptation and paper/code difference is in NOTES.md (N1–N25).
+    </footer>
+  </main>
+</div>
+
+<!-- diagrams: rendered by mermaid when the file is opened in a browser -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>
+  if (window.mermaid) {
+    var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    mermaid.initialize({ startOnLoad: true, theme: dark ? "dark" : "default", securityLevel: "strict" });
+  }
+</script>
+</body>
+</html>
