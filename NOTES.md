@@ -218,3 +218,16 @@ paper-vs-code difference resolved in favour of the official code, §5.7).
 * **Consequence.** Under the new rule Phase 0 does not support the colour-aware variants on GTSRB at seed 0.
   The largest per-group difference between the arms is on the white "End of …" signs (E5 −7.8, E6 +8.1 clean vs
   E3; 4 classes, 360 images); whether it repeats across seeds is checked with Tier 3.
+
+## N25. Bold marks in table_main and table_safety_classes: adversarially trained models only (2026-12-02)
+* **Change.** CLAUDE.md §8.4 asked to bold the best value per column. With every column open to every row, the
+  bold went to E0's clean accuracy and to E4's FGSM (82.49) and Patch-6px (85.35). E0 and E4 have no adversarial
+  training, and E4's attack numbers are inflated by gradient masking (PGD-20 26.59, PGD-100 19.28, AutoAttack
+  10.30; validation PGD-20 rising to 58 % late in training), so those bold marks pointed readers to non-robust
+  models. The bold is now chosen among the adversarially trained rows (E1, E2, E3, E5, E6 and the colour-aware
+  variants), and a note under each table says so. The values themselves are unchanged and E0/E4 are still listed.
+* **Not changed.** `table_corruption` still bolds across all rows: corruption accuracy is not affected by gradient
+  masking, and the standard models really are best there (AT costs corruption accuracy).
+* **Related caveat for H2.** E4 inherits label smoothing 0.5 from the DAT base defaults (N4); E0, E1 and E2 use
+  plain cross-entropy. E4 vs E0 therefore differs in label smoothing as well as Fo-Mixup. H2 rests on AutoAttack
+  (E4 10.30 vs E0 10.35), which is not inflated by this.

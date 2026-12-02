@@ -333,7 +333,7 @@ OUT/                                   # e.g. /content/drive/MyDrive/gtsrb_freq_
 - **table_cost:** Method | sec/epoch | train hours | GPU latency (ms) | CPU latency (ms)
 - **table_ablation:** Variant | Clean | PGD-20 | AutoAttack | Corruption mean, with the difference from its parent (E5 or E6)
 
-Rows in `table_main` in this order: E0, E1, E2, E3, E4, E5, E6. Bold the best value per column in the Markdown version.
+Rows in `table_main` in this order: E0, E1, E2, E3, E4, E5, E6. Bold the best value per column in the Markdown version, among the adversarially trained models only (E0 and E4 excluded; NOTES.md N25).
 
 ### 8.5 Figures
 - `fig_eps_curve.png`: PGD-20 accuracy vs ε, one line per method (mean, shaded ± std).

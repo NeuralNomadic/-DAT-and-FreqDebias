@@ -22,6 +22,12 @@ PRETTY = {"E0_standard": "E0 Standard", "E1_pgdat": "E1 PGD-AT", "E2_trades": "E
           "A1": "A1 E5, B=0 (whole spectrum)", "A2": "A2 E5, uniform band", "A3": "A3 E5, delta=0",
           "A4": "A4 E5, no confidence sampling", "A5": "A5 E6, single BN", "A6": "A6 E6, partner amplitude",
           "E5_fd_at_ca": "E5-CA colour-aware FreqDebias-AT", "E6_dat_ca": "E6-CA colour-aware DAT"}
+# Rows that may get the bold "best value" mark in table_main / table_safety_classes: adversarially trained models
+# only. E0 and E4 have no adversarial training; their clean accuracy is trivially highest and E4's attack numbers
+# are inflated by gradient masking (PGD-20 26.6 vs AutoAttack 10.3), so bolding them would mislead (NOTES.md N25).
+NON_ADVERSARIAL = {"E0_standard", "E4_fd_clean"}
+BOLD_NOTE = ("Bold: best value per column among the adversarially trained models (E0 and E4 are excluded: no "
+             "adversarial training; E4's FGSM, PGD and patch numbers are inflated by gradient masking).")
 CORR_KEYS = ["gaussian_noise", "gaussian_blur", "brightness", "contrast", "fog", "jpeg"]
 
 
@@ -59,7 +65,8 @@ def fmt(mean, std, n, bold=False):
     return f"**{s}**" if bold else s
 
 
-def write_table(df: pd.DataFrame, bold_cols, path_base, higher_better=True):
+def write_table(df: pd.DataFrame, bold_cols, path_base, higher_better=True, bold_rows=None, note=""):
+    """bold_rows: row indices allowed to receive the bold mark (None = all rows). note: text after the table."""
     # CSV: flat columns  <name>_mean, <name>_std, <name>_n
     flat = {}
     for col in df.columns:
@@ -74,7 +81,8 @@ def write_table(df: pd.DataFrame, bold_cols, path_base, higher_better=True):
     for col in bold_cols:
         if col not in md.columns:
             continue
-        means = {i: v[0] for i, v in md[col].items() if v[0] is not None}
+        means = {i: v[0] for i, v in md[col].items()
+                 if v[0] is not None and (bold_rows is None or i in bold_rows)}
         best = None
         if means:
             best = max(means, key=means.get) if higher_better else min(means, key=means.get)
@@ -86,13 +94,20 @@ def write_table(df: pd.DataFrame, bold_cols, path_base, higher_better=True):
         f.write("|" + "---|" * len(md.columns) + "\n")
         for _, r in md.iterrows():
             f.write("| " + " | ".join(str(v) for v in r.values) + " |\n")
+        if note:
+            f.write("\n" + note + "\n")
+
+
+def _adversarial_rows(exps):
+    """Row indices of the adversarially trained models, for bold_rows."""
+    return {i for i, e in enumerate(exps) if e not in NON_ADVERSARIAL}
 
 
 def table_main(rows, res):
     cols = {"Clean": lambda m: m.get("clean"), "FGSM": lambda m: m.get("fgsm"), "PGD-20": lambda m: m.get("pgd20"),
             "PGD-100": lambda m: m.get("pgd100"), "CW∞": lambda m: m.get("cw_inf"),
             "AutoAttack": lambda m: m.get("autoattack"), "Patch-6px": lambda m: _get(m, "patch", "6")}
-    recs = []
+    recs, exps = [], []
     for exp in MAIN_ORDER:
         if not any(m.get("exp") == exp for m in rows):
             continue
@@ -100,8 +115,10 @@ def table_main(rows, res):
         for c, g in cols.items():
             rec[c] = summarise(rows, exp, g)
         recs.append(rec)
+        exps.append(exp)
     if recs:
-        write_table(pd.DataFrame(recs), list(cols), os.path.join(res, "table_main"))
+        write_table(pd.DataFrame(recs), list(cols), os.path.join(res, "table_main"),
+                    bold_rows=_adversarial_rows(exps), note=BOLD_NOTE)
 
 
 def table_corruption(rows, res):
@@ -119,10 +136,11 @@ def table_corruption(rows, res):
 
 
 def table_safety(rows, res):
-    recs = []
+    recs, exps = [], []
     for exp in MAIN_ORDER:
         if not any(m.get("exp") == exp for m in rows):
             continue
+        exps.append(exp)
         rec = {"Method": PRETTY[exp]}
         any_m = next(m for m in rows if m.get("exp") == exp)
         for cid, info in sorted((_get(any_m, "safety_classes") or {}).items(), key=lambda kv: int(kv[0])):
@@ -132,7 +150,8 @@ def table_safety(rows, res):
         recs.append(rec)
     if recs:
         df = pd.DataFrame(recs)
-        write_table(df, [c for c in df.columns if c != "Method"], os.path.join(res, "table_safety_classes"))
+        write_table(df, [c for c in df.columns if c != "Method"], os.path.join(res, "table_safety_classes"),
+                    bold_rows=_adversarial_rows(exps), note=BOLD_NOTE)
 
 
 def table_cost(rows, res):
