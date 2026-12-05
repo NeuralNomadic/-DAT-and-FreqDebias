@@ -250,3 +250,48 @@ paper-vs-code difference resolved in favour of the official code, §5.7).
   is larger under attack than on clean images (robust amplification), because the extension's claim is about
   robustness ("rare signs collapse under attack"), and rare classes may also be harder for reasons unrelated to
   attacks. Decision run: E5. Intervals cover test-image noise only; a correlation with n_i is not causal.
+
+## N27. Phase 0 outcomes over three seeds: vMF extension closed, white-sign swing reproducible (2026-12-05)
+Decision rule fixed **before** seeds 1 and 2 were looked at: close the vMF extension unless both seeds give
+"SUPPORTED" for E5. Result: no seed does. `src.class_size` and `src.colour_groups` run on seeds 0, 1, 2 (E3, E5, E6
+have three seeds; the other runs only seed 0).
+
+* **Class size (CLAUDE.md §15.1), E5:**
+
+  | E5 | seed 0 | seed 1 | seed 2 | mean |
+  | --- | --- | --- | --- | --- |
+  | tail gap PGD-20 (tail − head) | −4.94 [−7.89, −2.00] | −2.93 [−5.94, +0.03] | −5.86 [−8.92, −2.79] | −4.58 |
+  | robust amplification | +0.71 [−1.96, +3.27] | +1.75 [−0.97, +4.29] | −0.63 [−3.36, +1.98] | +0.61 |
+
+  Rare signs (14 classes with n_i 180–360; 1,110 test images) are consistently ~4.6 points less robust, but they are
+  as much less accurate on clean images: the attack does not cost them more. **The class-size-aware vMF branch is not
+  built; reported as a tested, unsupported motivation.** E3's amplification leans negative (−2.39, −0.10, −2.44;
+  mean −1.64, no single interval excludes 0) and E5's exceeds it in every seed (+3.10, +1.85, +1.81): Fo-Mixup does
+  not leave a rare-sign robustness gap for vMF to close. Spearman(per-class PGD-20, n_i) is +0.08 to +0.18 in every
+  run; its printed interval resamples images only, and with 43 classes |ρ| needs ≈ 0.30 for p < 0.05 at the class
+  level, so class size is at most a weak predictor.
+* **E5 vs E3, rare vs common signs, clean** (Δ tail − Δ head): −3.91, −1.06 [−2.14, +0.11], −1.21 [−2.23, −0.16];
+  mean −2.06. Same direction every seed but smaller than seed 0 suggested, and mostly the white signs: classes 32,
+  41, 42 are in the tail (≈ 210 of its 1,110 test images) and E5 loses ~8 points on white signs, which is roughly the
+  whole tail effect at seeds 1 and 2. Under PGD-20 no change (−0.81, +0.78, +0.60).
+* **E6 vs E3, PGD-20:** tail +1.35, +4.77, +3.51 (mean +3.2) vs head +1.56, +0.82, +0.65 (mean +1.0); Δ tail − Δ head
+  −0.21, +3.95, +2.86 (mean +2.2; interval above 0 at seeds 1 and 2). DAT's robust gain is larger on rare signs in
+  2 of 3 seeds; overlaps with E6's white-sign gain, so not separable from it.
+* **White "End of …" signs (classes 6, 32, 41, 42; 360 test images), vs E3:**
+
+  | | seed 0 | seed 1 | seed 2 | mean |
+  | --- | --- | --- | --- | --- |
+  | E5 clean | −7.78 | −7.78 | −9.44 | −8.3 |
+  | E5 PGD-20 | −2.50 | −4.44 | −3.61 | −3.5 |
+  | E6 clean | +8.05 | +8.89 | +8.89 | +8.6 |
+  | E6 PGD-20 | +3.33 | +5.28 | +2.50 | +3.7 |
+
+  Opposite directions, every seed, all intervals reviewed exclude 0: the largest per-group difference between the
+  arms in the study and the most reproducible one. Not explained yet; hypothesis (unchecked): the thin diagonal
+  stripe that separates "End of …" signs from their restriction signs is fine luminance structure that Fo-Mixup's
+  mixing outside the band mask degrades. Needs the predicted classes (eval_flags.pt stores correctness only).
+* **Colour-aware motivation (CLAUDE.md §14.1), seeds 1 and 2:** E5 and E6 gain on red+blue vs E3 in every seed
+  (E5 PGD-20 at seed 2: +0.01, null); the colour gap is negative only when white moves more. Not supported at any
+  seed, consistent with the negative E5-CA / E6-CA results (N24).
+* `colour_groups` writes its tables without a seed suffix, so `results/table_colour_*` hold the last seed run; the
+  numbers above are from the printed outputs.

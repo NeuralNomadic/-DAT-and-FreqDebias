@@ -507,7 +507,11 @@ do not describe this as novel (§13).
   are both < 0 with intervals excluding 0. Tail gap alone < 0 means rare signs are harder in general (an imbalance
   problem, not a robustness one) — reconsider the motivation. Also check it repeats at seeds 1 and 2.
 
-### 15.2 Later phases (only if Phase 0 supports it; not built yet)
+**Outcome (2026-12-05, NOTES.md N27): not supported at any of seeds 0, 1, 2** (E5 robust amplification +0.71,
++1.75, −0.63). Rare signs are ~4.6 points less robust but equally less accurate on clean images. §15.2 is not
+built; the extension is reported as a tested, unsupported motivation.
+
+### 15.2 Later phases (only if Phase 0 supports it; not built — Phase 0 did not support it)
 Planned design, to be confirmed with the student: a cosine (shared-κ vMF) head on the 512-d embedding, so the Bessel
 normaliser cancels; log n_i added to the logits in training and removed at test (otherwise n_i gives no protection);
 vMF consistency pulling the clean, attacked and Fo-Mixup views to the class direction μ_y. Runs: **E5-vMF** (parent
