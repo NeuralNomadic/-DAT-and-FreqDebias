@@ -231,3 +231,22 @@ paper-vs-code difference resolved in favour of the official code, §5.7).
 * **Related caveat for H2.** E4 inherits label smoothing 0.5 from the DAT base defaults (N4); E0, E1 and E2 use
   plain cross-entropy. E4 vs E0 therefore differs in label smoothing as well as Fo-Mixup. H2 rests on AutoAttack
   (E4 10.30 vs E0 10.35), which is not inflated by this.
+
+## N26. Class-size-aware vMF extension: paper facts and Phase 0 design (2026-12-05)
+* **What FreqDebias's vMF branch is** (arXiv 2509.22412, Sec. 3.2, Eqs. 7–13). The embedding is a 1×1-conv fusion of
+  all ResNet-34 stages, L2-normalised. Class-i density C_d(κ_i)·exp(κ_i·μ_iᵀz), with κ_i and μ_i **learned per class**
+  and the Bessel normaliser C_d(κ) = κ^{d/2−1} / ((2π)^{d/2} I_{d/2−1}(κ)); the paper does not say how it computes
+  I. Posterior (Eq. 10): p(y_i|z) = n_i·p_i(z) / Σ_j n_j·p_j(z) over **two** classes, n_i = class cardinality,
+  **no rationale given**. Losses: vMF cross-entropy (μ = 1) and L_sphere = 1 − 1/(1 + KL(vMF_S ‖ vMF_T)) (ρ = 0.1),
+  a *distribution-level* match between the Fo-Mixup domain and the original domain, not a per-image pull. κ value
+  not reported. The long-tail argument comes from a cited work ([29]), not from FreqDebias's own experiments.
+* **Why n_i alone does not protect rare classes.** Multiplying by n_i = adding log n_i to the logits. Kept at test
+  time it is just the class prior. Protection needs log n_i in training and **not** at test (Balanced Softmax / logit
+  adjustment: Ren et al. 2020; Menon et al. 2021). AT-BSL (CVPR 2024) found this to be the key component of
+  long-tailed AT, so any vMF-AT run needs a control without Fo-Mixup (E3-vMF, CLAUDE.md §15.2).
+* **Phase 0 choices** (`src/class_size.py`). n_i from the saved training split (what the models trained on, not the
+  official counts). Groups by thirds of the class ranking rather than a fixed n_i threshold, so each group has
+  ~14 classes and ~1/3 of the classes. Two criteria, both required: rare signs less robust (tail gap) **and** the gap
+  is larger under attack than on clean images (robust amplification), because the extension's claim is about
+  robustness ("rare signs collapse under attack"), and rare classes may also be harder for reasons unrelated to
+  attacks. Decision run: E5. Intervals cover test-image noise only; a correlation with n_i is not causal.

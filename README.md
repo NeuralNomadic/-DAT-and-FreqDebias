@@ -37,6 +37,11 @@ browser (the diagrams need an internet connection to render).
 no GPU), then E5-CA / E6-CA (`configs/E5_fd_at_ca.yaml`, `configs/E6_dat_ca.yaml`), which mix only the luminance
 (Y) spectrum in YCbCr and keep the sign's colour. Details and every choice made: `NOTES.md` N23.
 
+## Extension: class-size-aware vMF consistency (Phase 0 only)
+`CLAUDE.md` §15 and the last cells of the notebook: `python -m src.class_size --out OUT` (no GPU) checks whether
+rare signs (fewest training images) lose more robust accuracy than common signs, before any vMF branch is built.
+Paper facts and design choices: `NOTES.md` N26.
+
 ## Local
 ```bash
 pip install -r requirements.txt          # torch/torchvision: use what is installed (Colab: preinstalled)

@@ -481,3 +481,35 @@ Same base, schedule, BN split, masks and evaluation as the parents (§13 fairnes
 - `table_colour_aware`: overall metrics and the difference from the parent.
 - `table_colour_groups` / `table_colour_drop`: per colour group, and E5-CA vs E5, E6-CA vs E6 with paired bootstrap intervals.
 - Success condition: higher accuracy on the colour-coded groups (interval excludes 0) without losing overall robustness (AutoAttack, PGD-20 within noise of the parent). One seed: differences under ~1 point are noise.
+
+---
+
+## 15. Extension: class-size-aware vMF consistency (student extension, added 2026-12-05)
+
+**Motivation (to be tested, not assumed).** FreqDebias's global consistency (Eqs. 7–12, the hyperspherical vMF branch)
+was left out of E5 (§5.6). Its class posterior (FreqDebias Eq. 10) weights each class by its size n_i. The proposal:
+add a vMF branch to frequency-domain adversarial training and use n_i to protect rare signs. Facts from the paper
+(NOTES.md N26): κ_i and μ_i are learned per class; n_i appears in Eq. 10 with no stated rationale; the paper has two
+classes, no attacks, and cites another work ([29]) for vMF on imbalanced data. Prior work on long-tailed adversarial
+training (RoBal, CVPR 2021; AT-BSL, CVPR 2024) and hypersphere embeddings in AT (Pang et al., NeurIPS 2020) exists;
+do not describe this as novel (§13).
+
+### 15.1 Phase 0 — diagnosis (no training; decide before building anything)
+- `src/class_size.py` (`python -m src.class_size --out $OUT [--seed k]`): n_i = training images per class from
+  `OUT/split/train.txt`; classes ranked by n_i (ties by class id) and cut into thirds: tail 14 / mid 15 / head 14.
+- From `eval_flags.pt` of every evaluated run: clean and PGD-20 accuracy per group, balanced accuracy, worst class,
+  Spearman(per-class PGD-20, n_i), and
+  - **tail gap** = PGD-20(tail) − PGD-20(head);
+  - **robust amplification** = tail gap under PGD-20 − tail gap on clean images (per image: PGD-20 correct − clean
+    correct, averaged over tail minus head). < 0 means the attack costs rare signs more than common signs.
+  95 % bootstrap intervals over test images (2,000 resamples, tail and head resampled separately).
+- Decision on **E5** (the run the branch would extend): proceed only if the tail gap **and** the robust amplification
+  are both < 0 with intervals excluding 0. Tail gap alone < 0 means rare signs are harder in general (an imbalance
+  problem, not a robustness one) — reconsider the motivation. Also check it repeats at seeds 1 and 2.
+
+### 15.2 Later phases (only if Phase 0 supports it; not built yet)
+Planned design, to be confirmed with the student: a cosine (shared-κ vMF) head on the 512-d embedding, so the Bessel
+normaliser cancels; log n_i added to the logits in training and removed at test (otherwise n_i gives no protection);
+vMF consistency pulling the clean, attacked and Fo-Mixup views to the class direction μ_y. Runs: **E5-vMF** (parent
+E5) and the control **E3-vMF** (parent E3, same loss, no Fo-Mixup), so a gain from the loss alone is not credited to
+the frequency mixing. Metrics: tail-group and balanced robust accuracy, worst-class PGD-20, plus the full §7 protocol.
