@@ -44,7 +44,13 @@ Both were tested with a Phase 0 check and closed as negative results; their cell
 ## Phase-0 gate for TDS-AT (template-discriminative spectral mixing)
 Last cells of the notebook, or `python -m src.template_checks --data DATA --out OUT [--icons DIR]` (CPU, no
 training): Checks 0.1-0.3 on existing results before any TDS run is built. Masks and mixing in `src/tds.py`;
-definitions, pass rules and the choices the specification leaves open in `NOTES.md` N28.
+definitions, pass rules and the choices the specification leaves open in `NOTES.md` N28. Result: gate CLOSED (N29).
+
+## Phase 0 for PIFD (physical-instance frequency debiasing)
+Last cells of the notebook, or `python -m src.pifd_checks --data DATA --out OUT` (no training; loads the seed-0
+`best.pt` of E0, E3, E5, E6; GPU recommended): does GTSRB's track structure (same physical sign) guide amplitude
+perturbation better than random or same-class mixing? Outputs in `OUT/results/pifd/`; definitions and pass rules in
+`NOTES.md` N30.
 
 ## Local
 ```bash

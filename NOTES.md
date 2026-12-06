@@ -334,3 +334,81 @@ have three seeds; the other runs only seed 0).
     harmless, kept as specified.
   - The specification's claims ("structurally unique", "exact", "fixing a flaw") are not checked; do not describe
     the method as novel (§13).
+
+## N29. TDS Phase-0 gate result: CLOSED (2026-12-07)
+Run with class-mean templates (`--icons` not given), so formally provisional; rules as fixed in N28.
+
+* **Check 0.1 PASS.** Spearman(d_min, per-class PGD-20), 43 classes:
+
+  | | seed 0 | seed 1 | seed 2 | 3-seed mean (gate) |
+  | --- | --- | --- | --- | --- |
+  | E3 | +0.48 (p 0.001) | +0.43 (0.004) | +0.45 (0.003) | +0.44 (0.003) |
+  | E5 | +0.43 (0.004) | +0.43 (0.004) | +0.43 (0.004) | +0.43 (0.004) |
+  | E6 | +0.41 (0.006) | +0.41 (0.007) | +0.42 (0.005) | +0.42 (0.005) |
+
+  The phase-aware pixel distance gives the same (+0.39 to +0.49). Closest look-alikes are sensible: the curve and
+  animal warning triangles (19, 31, 23, 21; d_min 0.014-0.018), speed limits (30↔50, 80↔120), pedestrian/children
+  triangles, and the four white "End of …" signs pick each other. **Reportable finding:** template proximity
+  predicts per-class robust accuracy (ρ ≈ 0.43, every run and seed), class size does not (ρ 0.08-0.18, N27): GTSRB's
+  robustness failures follow confusable signs, not rare ones. Limits: equal for E3, E5, E6 (a property of the task,
+  not of E5's masks); expected, since nearby classes are easier to push across; class size not partialled out.
+* **Check 0.2 FAIL, opposite direction.** Exposure of the top-35 % D_c to mixing: white 0.944 (6: 0.952, 32: 0.923,
+  41: 0.958, 42: 0.941) vs blue/yellow 0.969; difference −0.025, exact permutation p = 0.973. Specificity control
+  also negative (−0.005, p = 0.951). Every class lies between 0.92 and 0.98: E5's kept cluster holds only a few
+  percent of any class's discriminative energy, so E5 mixes almost the whole spectrum for every class and mask
+  placement cannot plausibly explain a class-specific 8-point drop. An icon re-run would make the verdict final but
+  is unlikely to reverse it (ceiling, and the effect points the wrong way).
+* **Check 0.3 (grid).** With class-mean templates every P_c is a similar central low-frequency disc (means blur
+  strokes), so TDS reduces to "mix only high frequencies"; TDS-Cross can add high-frequency grain from the other
+  class (class 24). Fo-Mixup damages very dark images most (classes 6 and 30: brightening and colour noise), and
+  several white-sign photos are dark or backlit.
+* **Decision.** Gate CLOSED: TDS-AT (E7a/E7b) is not built. `src/tds.py` and `src/template_checks.py` stay as the
+  record of the test. The white-sign swing remains unexplained; next candidates: ablation A4 (E5 without confidence
+  sampling: rare, look-alike white signs may be dropped from the mixed branch more often), A3 (no CAM term), and a
+  confusion / dark-image analysis of the 360 white test images with E3, E5, E6.
+
+## N30. Phase 0 for PIFD (physical-instance frequency debiasing): definitions and pass rules (2026-12-07)
+Rules fixed here before any run on real data. `src/pifd_checks.py`, tests in `tests/test_pifd_checks.py`, one
+notebook cell appended. Nothing is trained; PIFD training (a "PIFD-DAT" arm) is not built.
+* **Question (student's specification).** Does the GTSRB track structure (≈30 consecutive photos of one physical
+  sign, §3.1) say where and how to perturb the Fourier amplitude better than random or same-class mixing?
+* **Choices the specification leaves open (my defaults, change with care):**
+  - Track key = (class, track id from `TTTTT_IIIII.ppm`); the split already keeps every track on one side.
+  - Spectrum = log(1 + |fftshift(fft2(x_c))|) per channel (§6.1 layout), on the canonical half of the conjugate
+    pairs (514 positions × 3 channels), float32 with class-centred sums.
+  - V_W / V_I / V_C = within-track / between-track-within-class / between-class variance per position; they sum
+    exactly to the total variance (tested). R = ΣV_W / (ΣV_W + ΣV_I).
+  - Shuffled control: images re-assigned to tracks at random within their class, track sizes kept, 99 shuffles.
+  - Nuisance map π = V_W / (V_W + V_I + V_C), channel mean. Secondary perturbation mask = top 35 % of π_train.
+  - Residual reconstruction: A' = A_i + λ·M·(A_j − A_i) with x_i's phase, clipped to [0, 1] (Fo-Mixup's linear
+    amplitude mixing, §6.4, without noise). Donors for a validation target: same-instance = another frame of the
+    same validation track; same-class = a training image of the same class (another physical sign); random = a
+    training image of another class.
+  - Matched strength = pixel RMS ‖x̃ − x_i‖ / √3072 ∈ {0.02, 0.04, 0.06}, λ bisected per image (25 steps);
+    δ = 0.04 primary. Each comparison uses only targets reachable by all three donors at λ ≤ 1 (counts reported).
+    Unmatched check: λ = 0.5 for every donor.
+  - Frozen models: seed-0 best.pt of E0, E3, E5, E6, BN-A. Metrics: accuracy, true-class logit margin, consistency
+    with the clean prediction, SSIM of the luminance (7 × 7 Gaussian window, σ 1.5).
+* **Pass rules:**
+  - H1 (tracks are distinctive): p = (1 + #{R_shuf ≤ R_real}) / 100 < 0.05.
+  - H2 (map transfers to unseen signs): Spearman(π from training tracks, π from validation tracks) ≥ 0.80 over the
+    514 positions. Reported: the noise ceiling (training-track subset of validation size vs the rest) and π real vs
+    π shuffled.
+  - H3 (better class preservation at equal strength): E0 margin, same-instance − same-class, δ = 0.04, M = 1; PASS
+    if the lower end of the 95 % cluster-bootstrap interval (validation tracks resampled, 2,000) is > 0. E0 is the
+    referee because it never saw perturbed images. Other models, δ values, the nuisance mask and same-instance −
+    random are reported, not gating.
+  - H4 (challenging without semantic damage): reported, not gating: E3 margin drop from clean, E0 accuracy, SSIM.
+  - Verdict: H1 fails → NO-GO; H1, H2, H3 pass → GO; λ = 0.5 advantage significant but matched advantage not →
+    NO-GO (it was only a weaker perturbation); otherwise → REVISE.
+* **Caveats to keep in mind when reading the result:**
+  - Frames of one track differ mostly by scale, blur and small shifts, so H1 is expected to pass. It shows tracks
+    carry information, not that the information is useful for augmentation.
+  - Consecutive frames are near-duplicates: same-instance residuals are small, so at λ = 0.5 they perturb less
+    (the reason for matching) and some cannot reach δ at all. Excluding those targets selects tracks with more
+    frame-to-frame change.
+  - At a matched pixel budget, H3 (keeps class evidence) and H4 (challenges the AT base) pull in opposite
+    directions: a GO on H3 alone does not show that PIFD would improve robustness.
+  - Validation tracks are 10 % of the tracks, so π_val is noisier than π_train; the noise ceiling is the fair
+    reference for H2's 0.80.
+  - Do not describe PIFD as novel (§13).
