@@ -295,3 +295,42 @@ have three seeds; the other runs only seed 0).
   seed, consistent with the negative E5-CA / E6-CA results (N24).
 * `colour_groups` writes its tables without a seed suffix, so `results/table_colour_*` hold the last seed run; the
   numbers above are from the printed outputs.
+
+## N28. Phase-0 gate for TDS-AT; extension cells removed from the notebook (2026-12-07)
+* **Notebook.** At the student's request the colour-aware (§14) and class-size vMF (§15) cells were removed from
+  `colab_runner_v2.ipynb` (both extensions are closed, N27). Their code, configs and tests stay; README lists the
+  command lines. The 39 main cells are unchanged. Two cells were appended for the gate below.
+* **Proposal under test (student's specification, not built as a training method).** TDS-AT (E7a same-class
+  partner, E7b cross-class partner) replaces E5's band masks with soft protection masks from the 43 StVO pictograms.
+  `src/tds.py` implements it as specified: 25-pose orbit (scales 0.80-1.00 x rotations ±10°, grey fill), per-channel
+  mean removal, 2-D Hann window, L2-normalised log-amplitude averaged over poses (S_c); d = 1 − cos(S_c, S_c');
+  softmax neighbour weights (τ_n = 0.05); D_c = Σ w |S_c − S_c'|; P_c = sigmoid((D_c − η_c)/(τ_m·std D_c)) with
+  η_c the (1 − q) quantile, q = 0.35; conjugate-symmetrised; DC = 0 (same-class) or 1 (cross-class); mixing only in
+  (1 − P) with amplitude noise only in (1 − P).
+* **Choices the specification leaves open (defaults, change with care):** τ_m = 0.25; D_c and P_c kept per channel
+  (the specified lookup tensor is 43 × 3 × 32 × 32); σ_p = 0.1 (E5's value); bilinear rotation/scaling about the
+  centre. The StVO icons are not in the repository: the student supplies them (`--icons DIR`, `0.png` … `42.png`,
+  alpha on grey, resized to 32 × 32). Until then class-mean training images stand in; that result is provisional.
+* **Gate (`src/template_checks.py`), rules fixed before running:**
+  - 0.1: Spearman(d_min_c, per-class PGD-20) over 43 classes, per-class accuracy averaged over the available seeds;
+    PASS if ρ > 0.30 and p < 0.05 for each of E3, E5, E6. Classes are the units (fixes the image-only interval of
+    `class_size`, N27). Secondary, not gating: a pixel (phase-aware) template distance.
+  - 0.2: H_c = top 35 % of D_c; exposure = Σ_{H_c} D_c(1 − B) / Σ_{H_c} D_c over each image's 3 stored E5 masks;
+    white (6, 32, 41, 42) vs blue/yellow (12, 33-40), one-sided exact permutation test over the 13 classes (715
+    splits); PASS if white > blue/yellow with p < 0.05. Specificity reported: the same with S_c as weights.
+  - 0.3: `figures/template_check_grid.png` (original, E5 Fo-Mixup, TDS-Same, TDS-Cross at ξ = 0.5 without noise,
+    E5's B, P_c, template) for classes 6, 32, 41, 42, 24, 27, 30.
+  - Train E7a/E7b only if 0.1 and 0.2 both pass.
+* **Points to settle before any E7 run (for the student's review):**
+  - E5 keeps one of 8 clusters, so it mixes ~85-90 % of every image's spectrum whatever the class; Check 0.2 can
+    only show differences on top of that baseline (synthetic test: ~0.88 for every class).
+  - S_c is an amplitude spectrum: it ignores where strokes are. Two signs with the same strokes in different places
+    look alike to d, which is why the phase-aware pixel distance is reported next to it.
+  - The specified E7 loss is E6's (L_AT on both views + 2·JS), without E5's KL, CAM term and confidence sampling.
+    E7a vs E5 therefore changes the loss as well as the masks; only E7 vs E6 isolates the perturbation source.
+  - Restricting E5's Eq. 2 noise to (1 − P) is a design change, not a bug fix: FreqDebias Eq. 2 applies p to the
+    whole spectrum, and E5 implements it as printed (§6.4).
+  - The conjugate symmetrisation of P_c is a no-op for masks built from amplitude spectra (already symmetric);
+    harmless, kept as specified.
+  - The specification's claims ("structurally unique", "exact", "fixing a flaw") are not checked; do not describe
+    the method as novel (§13).

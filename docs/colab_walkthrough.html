@@ -183,7 +183,7 @@ footer { color: var(--muted); font-size: 0.88rem; border-top: 1px solid var(--li
       <li><a href="#methods">5. What each method does per batch</a></li>
       <li><a href="#tier1">6. Tier 1, cell by cell</a></li>
       <li><a href="#later">7. Tiers 2–5</a></li>
-      <li><a href="#colour">8. Colour-aware extension</a></li>
+      <li><a href="#colour">8. Extensions and the TDS gate</a></li>
       <li><a href="#sync">9. Storage and resuming</a></li>
       <li><a href="#outputs">10. Output folder map</a></li>
       <li><a href="#order">11. Running order</a></li>
@@ -640,7 +640,8 @@ x̃ = clip( real( ifft2( ifftshift( Â · exp(i·P_i) ) ) ) )</div>
     <!-- 8 -->
     <section id="colour">
       <span class="eyebrow">Section 8</span>
-      <h2>Colour-aware extension (cells 39–48)</h2>
+      <h2>Extensions and the TDS gate (cells 39–40)</h2>
+      <div class="note"><strong>Update (NOTES.md N28):</strong> the colour-aware and class-size (vMF) extensions were closed as negative results and their cells were removed from the notebook. Their code stays and runs from the command line (README, "Closed extensions"). The notebook now ends with the Phase-0 gate for TDS-AT: <code>python -m src.template_checks</code>, Checks 0.1–0.3 on existing results, CPU only. The colour-aware steps below are kept as a record of how that extension ran.</div>
       <p class="prose">E5 and E6 perturb the amplitude of the R, G and B channels separately, which also shifts a sign's colour. The colour-aware variants convert the image to YCbCr (BT.601 full range, <code>src/color.py</code>), apply the same amplitude mix to the luminance Y only, keep Cb and Cr, and convert back.</p>
       <div class="steps">
         <article class="step">
@@ -710,7 +711,7 @@ x̃ = clip( real( ifft2( ifftshift( Â · exp(i·P_i) ) ) ) )</div>
 ├── env/              requirements.lock.txt
 ├── data_cache/       train32.pt  test32.pt  fomixup_masks.pt
 │   └── gtsrb_c/      30 corrupted test arrays (.npy) + labels   <span class="c"># fetched on demand</span>
-├── figures/          fomixup_grid.png  dat_grid.png  colour_aware_grid.png
+├── figures/          fomixup_grid.png  dat_grid.png  template_check_grid.png
 │   └── corruptions/  one grid per corruption (5 signs × 5 severities)
 ├── runs/
 │   └── E6_dat/seed0/
@@ -741,13 +742,12 @@ flowchart TD
   M --> E5["8.4 E5 FreqDebias-AT"]
   M --> E4["Tier 2: E4"]
   M --> A14["Tier 4: A1-A4"]
-  M --> E5CA["Phase 2: E5-CA"]
   E6 --> A56["Tier 4: A5, A6"]
-  E6 --> E6CA["Phase 2: E6-CA"]
-  E3 --> P0["Phase 0 diagnosis"]
+  E3 --> P0["Cells 39-40: TDS Phase-0 gate"]
   E5 --> P0
   E6 --> P0
-  E5 --> AGG["8.6 / Phase 3: aggregate"]
+  M --> P0
+  E5 --> AGG["8.6 aggregate"]
   E6 --> AGG
   E3 --> AGG
 </pre>

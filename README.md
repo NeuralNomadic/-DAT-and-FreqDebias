@@ -32,15 +32,19 @@ explains every cell, what `train_eval()` does inside training and evaluation, ea
 storage and resuming, and the output folder. GitHub shows HTML as source: download the file and open it in a
 browser (the diagrams need an internet connection to render).
 
-## Extension: colour-aware frequency mixing
-`CLAUDE.md` §14 and the last cells of the notebook: Phase 0 diagnosis (`python -m src.colour_groups --out OUT`,
-no GPU), then E5-CA / E6-CA (`configs/E5_fd_at_ca.yaml`, `configs/E6_dat_ca.yaml`), which mix only the luminance
-(Y) spectrum in YCbCr and keep the sign's colour. Details and every choice made: `NOTES.md` N23.
+## Closed extensions (not in the notebook; run from the command line)
+Both were tested with a Phase 0 check and closed as negative results; their cells were removed from the notebook
+(NOTES.md N28), the code stays.
+* **Colour-aware frequency mixing** (`CLAUDE.md` §14, `NOTES.md` N23, N24, N27): diagnosis
+  `python -m src.colour_groups --out OUT [--seed k]`; training `python -m src.train --config configs/E5_fd_at_ca.yaml`
+  (or `E6_dat_ca.yaml`) then `src.evaluate`, as for any run; grid `python -m src.make_grids --which ca`.
+* **Class-size-aware vMF consistency** (`CLAUDE.md` §15, `NOTES.md` N26, N27): diagnosis only,
+  `python -m src.class_size --out OUT [--seed k]`.
 
-## Extension: class-size-aware vMF consistency (Phase 0 only)
-`CLAUDE.md` §15 and the last cells of the notebook: `python -m src.class_size --out OUT` (no GPU) checks whether
-rare signs (fewest training images) lose more robust accuracy than common signs, before any vMF branch is built.
-Paper facts and design choices: `NOTES.md` N26.
+## Phase-0 gate for TDS-AT (template-discriminative spectral mixing)
+Last cells of the notebook, or `python -m src.template_checks --data DATA --out OUT [--icons DIR]` (CPU, no
+training): Checks 0.1-0.3 on existing results before any TDS run is built. Masks and mixing in `src/tds.py`;
+definitions, pass rules and the choices the specification leaves open in `NOTES.md` N28.
 
 ## Local
 ```bash
