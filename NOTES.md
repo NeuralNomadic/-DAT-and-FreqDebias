@@ -432,3 +432,58 @@ no gate, nothing trained.
 * **Caveats.** Focus classes 3, 8, 29, 30 were picked after seeing the per-class E5/E6 gaps, so they describe, not
   test. White classes have 60-150 test images each (360 in all), and the 3 seeds share those images, so pooled
   counts are not independent samples. E1 has one seed.
+
+## N32. Phase-0 Gates 1 and 2: definitions and pass rules (2026-12-07)
+Student's specification, rules fixed here before any run on real data. `src/gate1_contrast.py`,
+`src/gate2_e5_audit.py`, tests in `tests/test_phase0_gates.py`, two notebook cells. Nothing is trained.
+* **Gate 1 (contrast / luminance and AT failures).** Features on the BT.601 luminance of the 32 × 32 test image:
+  σ_Y, μ_Y, NSR, E_AC, s_ROI (√ROI area from GT-final_test.csv), Lap (variance of the 4-neighbour Laplacian,
+  interior pixels); within-class robust z (median, IQR over the class's test images) for σ_Y, μ_Y, s_ROI, Lap.
+  - G1.1: E0-correct subset; AT-Blind = clean failure in ≥ 2 of 3 seeds of an arm; AUROC, Cliff's δ, Mann-Whitney p.
+    Condition 1: for each of E3, E5, E6, AUROC(−z_σ) or AUROC(−z_μ) ≥ 0.65.
+  - G1.2: σ_Y deciles; ρ_cliff = Δclean(D1) / mean Δclean(D6-D10), Δclean = E0 − E6 (seed means). Condition 2:
+    ρ_cliff ≥ 2.5; undefined (not met) if the denominator is ≤ 0.
+  - G1.3: logistic regression with class fixed effects on [z_σ, z_μ, z_s, z_Lap] (each per SD), outcome clean
+    AT-Blind (and PGD-20 failure in ≥ 2 of 3 seeds, reported). Classes with a constant outcome are dropped (their
+    intercept is infinite). Condition 3: for each arm, z_σ or z_μ with β < 0 and p < 0.01 (clean outcome), plus the
+    student's visual check of `gate1_dead_tracks.png`.
+  - G1.4: classes 19, 27, 39, 9 under E6 seed 0 (medians, contact sheet); validation tracks: Spearman(track median
+    σ_Y / μ_Y, track clean accuracy) of E3, E5, E6 (clean predictions of the 3,990 validation images, computed).
+  - Verdict: PASS (1, 2, 3); PIVOT-TO-SCALE if, for each arm, z_σ and z_μ both have p > 0.05 in G1.3 while
+    AUROC(−z_s) ≥ 0.65 with p < 0.001; FAIL if no arm reaches AUROC ≥ 0.58 with −z_σ, −z_μ or −z_s; otherwise
+    INCONCLUSIVE.
+* **Choices and corrections where the specification was open or redundant:**
+  - NSR is a monotone function of σ_Y and E_AC = 1024 σ_Y exactly (Parseval; tested), so neither is a separate
+    predictor; both stay in the CSV.
+  - AUROC ≥ 0.65 and |Cliff's δ| ≥ 0.30 are the same threshold (δ = 2·AUROC − 1); the direction is fixed (low
+    contrast / dark → blind).
+  - "Across E3, E5, E6" is read as "for each of the three arms" in conditions 1 and 3 and in the pivot rule.
+  - Direction for scale: −z_s (smaller, more distant signs fail); +z_s is reported.
+  - The GTSRB test set has no track ids: "whole-track" failures on the test set are inferred from counts; only the
+    validation part uses real tracks.
+* **Gate 2 (E5 confidence sampling and consistency terms).**
+  - G2.1: K = 5 shuffled epochs per seed of the exact E5 pipeline (training augmentation, batch 128, same-class
+    partner, OHEM mask, Fo-Mixup with p ~ N(1, 0.1²)); each mixed batch is scored by E5 seed s on BN-B
+    (`FreqDebias._confidence_keep`, tested identical) and by E3 seed s (single BN; circularity control) on the same
+    images. r_c = kept / total, pooled over passes and seeds.
+  - G2.2: Spearman(r_c, Δ) over 43 classes, Δ from per_class.csv seed means (E5 − E3, E5 − E6; clean, PGD-20);
+    exact permutation test (715 splits) of mean r(blue/yellow) − mean r(white).
+  - G2.3: 10 training batches, E5 seed 0 in train mode, float32, no optimizer step: global L2 gradient norm over all
+    parameters of g1 = 0.5 L_AT(x), g2 = 0.5 L_AT(x̃), g3 = 1.0 KL_τ, g4 = 0.1 JS(CAM); E6 seed 0: g1, g2,
+    g_JS = 2 JS. The term-wise forward reproduces the training losses of E5 and E6 exactly (tested). Shares are the
+    mean of per-batch ratios.
+  - Conditions: (1) gap ≥ 0.15 with p < 0.01 for both r_E5 and r_E3; (2) Spearman(r_E5, E5 − E6) ≥ +0.35 with
+    p < 0.02 on clean or PGD-20; (3) (g3 + g4) / (g1 + g2) < 0.05. PASS: 1-3. PARTIAL PASS: 3 only. FAIL: r_E5 in
+    [0.40, 0.60] for every class, 1 fails, Spearman < 0.25 or p > 0.05 on both, and 3 fails. Otherwise MIXED.
+* **Combined decision** (`decision.md`, written when both verdicts exist): the student's matrix (PASS/PASS,
+  PASS/FAIL, PIVOT/any, FAIL/PASS, FAIL/FAIL). Other combinations (INCONCLUSIVE, PARTIAL, MIXED) are not in the
+  matrix and are decided with the student before any training. Gate 1 PASS also needs the visual check.
+* **Caveats.**
+  - Confidence sampling keeps exactly half of each batch, so r_c averages 0.50 over images by construction; only
+    its spread across classes is informative.
+  - The logged `l_consistency` is the τ = 4 KL without the τ² factor; G2.3 measures its gradient directly instead of
+    inferring it from the logged value.
+  - A small gradient share in G2.3 shows the terms barely steer training now, at the best checkpoint; early-training
+    shares can differ.
+  - Low contrast and blur are correlated in 32 × 32 images; G1.3 separates them only as far as the regression can.
+  - Do not describe any resulting method as novel (§13).

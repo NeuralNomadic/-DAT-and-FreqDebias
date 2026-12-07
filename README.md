@@ -58,6 +58,13 @@ class of every test image, clean and under PGD-20, for E1, E3, E5, E6 (`runs/<EX
 writes confusion matrices, the most frequent wrong classes for the white signs and other focus classes, white-sign
 flips relative to E3 and accuracy by brightness to `OUT/results/confusion/`. Descriptive; `NOTES.md` N31.
 
+## Phase-0 Gates 1 and 2
+Last cells of the notebook, or `python -m src.gate1_contrast --data DATA --out OUT` and
+`python -m src.gate2_e5_audit --data DATA --out OUT` (no training; GPU recommended). Gate 1: are clean AT failures
+driven by low contrast / darkness, controlling for sign size and blur? Gate 2: does E5's confidence sampling starve
+white signs, and do its consistency terms carry gradient? Outputs and `decision.md` in `OUT/results/phase0_gates/`;
+pass rules in `NOTES.md` N32.
+
 ## Local
 ```bash
 pip install -r requirements.txt          # torch/torchvision: use what is installed (Colab: preinstalled)
