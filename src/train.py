@@ -50,7 +50,7 @@ def load_fomixup_masks(out, smoke, train_ds, device):
         masks = torch.load(path, map_location="cpu", weights_only=False)
         if not smoke and masks.get("smoke"):
             raise RuntimeError(f"{path} was produced by a --smoke run; re-run `python -m src.precompute_fomixup` "
-                               f"without --smoke before training E4/E5/A1-A4")
+                               f"without --smoke before training E4/E5/A1-A4/E7")
         if len(masks["seg_cluster"]) != len(train_ds):
             raise RuntimeError(f"{path} has masks for {len(masks['seg_cluster'])} images but the training split has "
                                f"{len(train_ds)}; re-run src.precompute_fomixup")

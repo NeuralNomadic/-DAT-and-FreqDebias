@@ -107,7 +107,8 @@ def retention(train_ds, masks, pairs, cfg, device, passes, workers, max_batches=
 
 # ---------------------------------------------------------------------------------------------- G2.3
 def fd_terms(method, batch):
-    """The four E5 loss terms, computed exactly as FreqDebias.train_step (float32, no autocast, no step)."""
+    """The four E5 loss terms, computed exactly as FreqDebias.train_step (float32, no autocast, no step). Honours
+    the N33 switches of the method (confidence_sampling, confidence_keep_hard, kd_t2_scale), so it also audits E7."""
     from .fomixup import choose_masks, fomixup
     from .methods.base import _kl_from_logits, js_div
     x, y, idx, x_j = batch["x"], batch["y"], batch["idx"], batch["x_partner"]
@@ -122,11 +123,12 @@ def fd_terms(method, batch):
     l_at_x = method._branch_loss(logits_x, method.model(x_adv, bn="A"), y).mean()
     logits_t, feat_t = method.model(x_tk, bn="B", return_feat=True)
     l_at_t = method._branch_loss(logits_t, method.model(x_tk_adv, bn="B"), y_k).mean()
+    t2 = method.tau ** 2 if getattr(method, "kd_t2", False) else 1.0
     log_p_x = F.log_softmax(logits_x[keep].float() / method.tau, dim=1)
-    l_cons = _kl_from_logits(logits_t.float() / method.tau, log_p_x).mean()
+    l_cons = t2 * _kl_from_logits(logits_t.float() / method.tau, log_p_x).mean()
     cam_x = method.model.cam(feat_x[keep], y_k) / method.tau
     cam_t = method.model.cam(feat_t, y_k) / method.tau
-    l_att = js_div(cam_x, cam_t, "mean")
+    l_att = t2 * js_div(cam_x, cam_t, "mean")
     return {"g1": 0.5 * l_at_x, "g2": 0.5 * l_at_t, "g3": method.w_cons * l_cons, "g4": method.delta * l_att}
 
 

@@ -11,7 +11,7 @@ METHODS = {
     "pgd_at": PGDAT,        # E1
     "trades": TRADES,       # E2
     "base_at": BaseAT,      # E3
-    "fd": FreqDebias,       # E4, E5, A1-A4
+    "fd": FreqDebias,       # E4, E5, A1-A4, E7
     "dat": DAT,             # E6, A5, A6
 }
 

@@ -487,3 +487,45 @@ Student's specification, rules fixed here before any run on real data. `src/gate
     shares can differ.
   - Low contrast and blur are correlated in 32 × 32 images; G1.3 separates them only as far as the regression can.
   - Do not describe any resulting method as novel (§13).
+
+## N33. E7: E5 with the two Gate-2 repairs; pre-registered criteria (2026-12-07)
+Student's decision after Gates 1/2 (Gate 1 INCONCLUSIVE, Gate 2 PASS; a combination outside the N32 matrix). Rules
+below are fixed before E7 is trained. Code: `src/methods/fd.py` (two switches), `configs/E7_fd_fixed.yaml`,
+`src/e7_check.py`, tests in `tests/test_e7_repair.py`.
+* **What is repaired (both measured by Gate 2 at E5's best.pt, seed 0).**
+  1. Confidence sampling keeps the 50 % lowest-entropy mixed images, so the hard half never trains: white-sign
+     retention 0.22 vs 0.74 for blue/yellow, and the perturbed branch is easier than the clean one
+     (`l_at_xtilde` 2.59 < `l_at_x` 2.82, last epochs of E5 s0). Repair: `confidence_sampling: false` (keep all).
+  2. The Eq. 3 KL and the CAM JS are taken at τ = 4 without τ²; soft-target gradients scale as 1/τ² (Hinton et al.,
+     2015), and G2.3 measured (g3 + g4) / (g1 + g2) = 0.0066 (E6's JS: 0.204). Repair: `kd_t2_scale: true`
+     multiplies both by τ² = 16. For the JS of the CAM this is the analogous rescaling, not KD theory [adaptation].
+     The logged `l_consistency` and `l_att` of E7 include the factor, so they are 16× E5's scale by construction.
+* **Switches** (default off, so E4, E5, E5-CA and A1-A4 are bit-for-bit unchanged; tested):
+  `kd_t2_scale`; `confidence_keep_hard` (with `confidence_sampling: true`, keep the highest-entropy fraction; not
+  used by E7, available for a hard-half variant).
+* **Everything else identical to E5** (tested: the configs differ only in `exp`, `confidence_sampling`,
+  `kd_t2_scale`): EAEG K = 5, β = 15, ε, α; 60 epochs and LR drops; dual BN; backbone; seed policy; the same
+  `fomixup_masks.pt` (not recomputed). Keeping every mixed image doubles the x̃ batch (64 → 128), so sec/epoch rises;
+  this is reported in table_cost.
+* **Single-variable runs.** "Keep-all only" is exactly A4 (§5.8, already planned). E7 = A4 + τ². With A4 and E7
+  both run, A4 − E5 isolates starvation and E7 − A4 isolates τ².
+* **Run order.** E7 seed 0 (and A4 seed 0 if affordable); seeds 1-2 of E7 only if seed 0 shows a signal.
+* **Criteria (`python -m src.e7_check`, seed-matched differences):**
+  - F1 curriculum: E7 mean over the last 5 logged epochs of `l_at_xtilde − l_at_x` ≥ 0 at every seed.
+  - F2 gradient: G2.3 on E7 s0, (g3 + g4) / (g1 + g2) ≥ 0.05 (the Gate-2 "dead" threshold); E5 s0 is audited on
+    the same batches.
+  - P1 localisation: per-class PGD-20 Δ = E7 − E5; S = {6, 42, 32, 30, 8, 29}; statistic = mean Δ(S) − mean Δ(other
+    37); one-sided permutation p over 20,000 random 6-class sets. Met if mean Δ(S) > 0, statistic > 0, p < 0.05.
+  - P2 (reported only): Spearman(r_E5 retention, Δ PGD-20) over 43 classes, expected < 0.
+  - H headline: AutoAttack Δ E7 − E5. Verdict: RECOVERS (localised) if H ≥ +1.0 and P1 met; RECOVERS (not
+    localised) if H ≥ +1.0 without P1; NO CLEAR CHANGE if −1.0 < H < +1.0; WORSE THAN E5 if H ≤ −1.0; INCOMPLETE if
+    AutoAttack is missing. A failed F1 or F2 is a caveat: the repair did not act as intended, so the verdict does
+    not test it. E7 − E6 is reported for every headline metric.
+* **Instability guard.** A non-finite loss stops training (train.py). If E7 diverges or `l_consistency` dominates
+  the loss, the fallback is `consistency_weight: 0.3` in a separate config, recorded here before it runs.
+* **Caveats.**
+  - S was chosen after seeing Gate-2 retention and the E5/E6 per-class gaps, so P1 describes those classes rather
+    than testing a blind prediction.
+  - One seed: differences under about 1 point are noise (§14.4).
+  - Both outcomes are reportable: recovery means the E5/E6 gap was largely an adaptation artefact of E5;
+    no recovery points to DAT's learned generator. Do not describe E7 as novel (§13).

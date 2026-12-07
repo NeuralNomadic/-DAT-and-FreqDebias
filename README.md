@@ -65,6 +65,12 @@ driven by low contrast / darkness, controlling for sign size and blur? Gate 2: d
 white signs, and do its consistency terms carry gradient? Outputs and `decision.md` in `OUT/results/phase0_gates/`;
 pass rules in `NOTES.md` N32.
 
+## E7: E5 with the Gate-2 repairs
+`configs/E7_fd_fixed.yaml` is E5 with `confidence_sampling: false` and `kd_t2_scale: true` (τ² on the KL and CAM-JS
+terms); both switches default to off, so every other config is unchanged. Last cells of the notebook, or
+`python -m src.train --config configs/E7_fd_fixed.yaml --seed 0 ...`, then `python -m src.evaluate --exp E7_fd_fixed ...`
+and `python -m src.e7_check --data DATA --out OUT` (report in `OUT/results/e7_repair/`). Criteria in `NOTES.md` N33.
+
 ## Local
 ```bash
 pip install -r requirements.txt          # torch/torchvision: use what is installed (Colab: preinstalled)

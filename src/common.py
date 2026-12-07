@@ -12,7 +12,7 @@ import torch
 import yaml
 
 EXP_NAMES = ["E0_standard", "E1_pgdat", "E2_trades", "E3_base", "E4_fd_clean",
-             "E5_fd_at", "E6_dat", "A1", "A2", "A3", "A4", "A5", "A6"]
+             "E5_fd_at", "E6_dat", "A1", "A2", "A3", "A4", "A5", "A6", "E7_fd_fixed"]
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULTS_PATH = os.path.join(REPO_ROOT, "configs", "_defaults.yaml")

@@ -12,6 +12,11 @@ Per batch (x, y) with same-class partner x_j and the precomputed Fo-Mixup masks:
 Config switches: adversarial (E4 vs E5), band_mode ('ohem' | 'all' = A1 | 'uniform' = A2), delta (A3: 0),
 confidence_sampling (A4: false), color_space ('rgb' = E5 | 'ycbcr' = E5-CA, CLAUDE.md §14) with chroma_protect
 (alpha in [0, 1], used only with 'ycbcr').
+E7 repairs (NOTES.md N33; both default off, so E4, E5, E5-CA and A1-A4 are unchanged):
+  kd_t2_scale           multiply the Eq. 3 KL and the CAM JS by tau^2 (Hinton et al. 2015: soft-target gradients
+                        scale as 1/tau^2; the JS factor is the analogous rescaling, not KD theory). Gate 2 G2.3 measured
+                        the unscaled terms at 0.66 % of the L_AT gradient.
+  confidence_keep_hard  with confidence_sampling on, keep the HIGHEST-entropy fraction instead of the lowest.
 """
 import torch
 import torch.nn.functional as F
@@ -34,6 +39,8 @@ class FreqDebias(Method):
         self.w_cons = float(cfg.get("consistency_weight", 1.0))
         self.conf_sampling = bool(cfg.get("confidence_sampling", True))
         self.keep_frac = float(cfg.get("confidence_keep", 0.5))         # [paper: FreqDebias lambda = 0.5]
+        self.conf_keep_hard = bool(cfg.get("confidence_keep_hard", False))  # N33: keep hardest half, not easiest
+        self.kd_t2 = bool(cfg.get("kd_t2_scale", False))                 # N33: tau^2 on the KL and CAM-JS terms
         self.p_std = float(cfg.get("p_std", 0.1))                       # [adaptation] Eq. 2 noise
         self.color_space = cfg.get("color_space", "rgb")                 # §14: 'rgb' (E5) | 'ycbcr' (E5-CA)
         if self.color_space not in ("rgb", "ycbcr"):
@@ -54,7 +61,8 @@ class FreqDebias(Method):
     @torch.no_grad()
     def _confidence_keep(self, x_t):
         """§5.6 step 2: entropy of f(x_t) with BN-B (no grad, eval mode so BN-B statistics are untouched);
-        keep the lowest-entropy half. Returns the kept indices (sorted)."""
+        keep the lowest-entropy half (highest-entropy with confidence_keep_hard, N33). Returns the kept indices
+        (sorted). With confidence_sampling off every image is kept (A4, E7)."""
         n = x_t.shape[0]
         if not self.conf_sampling:
             return torch.arange(n, device=x_t.device)
@@ -63,8 +71,9 @@ class FreqDebias(Method):
         p = F.softmax(self.model(x_t, bn="B").float(), dim=1)
         self.model.train(was)
         ent = -(p * torch.log(p.clamp_min(1e-12))).sum(1)
-        k = max(1, int(round(self.keep_frac * n)))
-        return torch.sort(torch.topk(-ent, k).indices).values
+        k = min(n, max(1, int(round(self.keep_frac * n))))
+        scores = ent if self.conf_keep_hard else -ent                    # ent: keep hardest; -ent: easiest (E5)
+        return torch.sort(torch.topk(scores, k).indices).values
 
     def train_step(self, batch, optimizer, scaler, amp):
         x, y, idx, x_j = batch["x"], batch["y"], batch["idx"], batch["x_partner"]
@@ -91,15 +100,17 @@ class FreqDebias(Method):
             logits_t_adv = self.model(x_tk_adv, bn="B") if self.adversarial else None
             l_at_t = self._branch_loss(logits_t, logits_t_adv, y_k).mean()        # renormalised by #kept
 
-            # consistency, Eq. 3: KL( softmax(f(x_t)/tau) || softmax(f(x)/tau) ) over kept samples
+            # consistency, Eq. 3: KL( softmax(f(x_t)/tau) || softmax(f(x)/tau) ) over kept samples,
+            # times tau^2 when kd_t2_scale is on (N33; E5 uses 1)
+            t2 = self.tau ** 2 if self.kd_t2 else 1.0
             log_p_x = F.log_softmax(logits_x[keep].float() / self.tau, dim=1)
-            l_cons = _kl_from_logits(logits_t.float() / self.tau, log_p_x).mean()
+            l_cons = t2 * _kl_from_logits(logits_t.float() / self.tau, log_p_x).mean()
 
             # CAM consistency, adaptation of Eq. 4-6: JS between softmax(CAM/tau) of x and x_t
             if self.delta > 0:
                 cam_x = self.model.cam(feat_x[keep], y_k) / self.tau
                 cam_t = self.model.cam(feat_t, y_k) / self.tau
-                l_att = js_div(cam_x, cam_t, "mean")
+                l_att = t2 * js_div(cam_x, cam_t, "mean")                           # tau^2: N33
             else:
                 l_att = torch.zeros((), device=x.device)
 

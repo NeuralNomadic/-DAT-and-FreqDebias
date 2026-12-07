@@ -1,0 +1,13 @@
+exp: E7_fd_fixed          # NOTES.md N33: E5 with the two Gate-2 repairs; every other key identical to E5_fd_at.yaml
+method: fd
+dual_bn: true             # x, x' -> BN-A; x_tilde, x_tilde' -> BN-B [adaptation: matches DAT]
+adversarial: true
+select_metric: pgd20
+band_mode: ohem           # same E0 OHEM masks as E5 (data_cache/fomixup_masks.pt; do not recompute)
+delta: 0.1                # [paper: FreqDebias Eq. 13]
+tau: 4.0                  # [paper: FreqDebias Eq. 3]
+consistency_weight: 1.0
+confidence_sampling: false   # N33 repair 1: train on every mixed image (E5: true)
+confidence_keep: 0.5      # unused while confidence_sampling is false; kept equal to E5
+p_std: 0.1                # [adaptation] Eq. 2 noise N(1, 0.1^2)
+kd_t2_scale: true         # N33 repair 2: tau^2 on the Eq. 3 KL and the CAM JS (E5: off)
