@@ -52,6 +52,12 @@ Last cells of the notebook, or `python -m src.pifd_checks --data DATA --out OUT`
 perturbation better than random or same-class mixing? Outputs in `OUT/results/pifd/`; definitions and pass rules in
 `NOTES.md` N30.
 
+## Confusion analysis
+Last cells of the notebook, or `python -m src.confusion --data DATA --out OUT` (GPU recommended): saves the predicted
+class of every test image, clean and under PGD-20, for E1, E3, E5, E6 (`runs/<EXP>/seed<k>/predictions.pt`), then
+writes confusion matrices, the most frequent wrong classes for the white signs and other focus classes, white-sign
+flips relative to E3 and accuracy by brightness to `OUT/results/confusion/`. Descriptive; `NOTES.md` N31.
+
 ## Local
 ```bash
 pip install -r requirements.txt          # torch/torchvision: use what is installed (Colab: preinstalled)

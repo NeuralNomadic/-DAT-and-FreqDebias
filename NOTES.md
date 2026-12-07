@@ -412,3 +412,23 @@ notebook cell appended. Nothing is trained; PIFD training (a "PIFD-DAT" arm) is 
   - Validation tracks are 10 % of the tracks, so π_val is noisier than π_train; the noise ceiling is the fair
     reference for H2's 0.80.
   - Do not describe PIFD as novel (§13).
+
+## N31. Confusion analysis: predicted classes clean and under PGD-20 (2026-12-07)
+`src/confusion.py`, tests in `tests/test_confusion.py`, one notebook cell appended. Descriptive only: no pass rule,
+no gate, nothing trained.
+* **Why.** `evaluate.py` stores right/wrong per test image (`eval_flags.pt`), not the predicted class, so it cannot
+  say which class a sign flips into. The open question (N27, N29) is the white "End of …" signs (6, 32, 41, 42):
+  E5 loses clean and robust accuracy on them in every seed, E6 gains, and E1 (one seed) beats both on 6 and 42.
+* **Part A.** For E1, E3, E5, E6 and every seed with a `best.pt`: predicted class of each of the 12,630 test images,
+  clean and under PGD-20 exactly as in §7 (ε 8/255, α 2/255, 20 steps, random start, CE, float32, BN-A, torch seed
+  0). Saved as `runs/<EXP>/seed<k>/predictions.pt` (int8). The random start differs from the one `evaluate.py`
+  drew, so PGD-20 accuracy can differ from `metrics.json` by a few tenths; the script prints both. Reported
+  accuracies stay the `metrics.json` ones.
+* **Part B (CPU).** Seeds pooled. 43 × 43 confusion counts per run and mode; for the focus classes, accuracy and the
+  three most frequent wrong classes; the top 15 PGD-20 confusion pairs per run; flips on the white signs relative
+  to E3 on the same seed (right under E3 and wrong under E5/E6/E1, where they go, and the reverse); accuracy by
+  luminance tercile (terciles fixed on the 360 white test images) for white signs vs all other classes;
+  `fig_confusion_pgd20.png`. Outputs in `OUT/results/confusion/`.
+* **Caveats.** Focus classes 3, 8, 29, 30 were picked after seeing the per-class E5/E6 gaps, so they describe, not
+  test. White classes have 60-150 test images each (360 in all), and the 3 seeds share those images, so pooled
+  counts are not independent samples. E1 has one seed.
