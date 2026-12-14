@@ -616,3 +616,9 @@ Outputs pasted by the student from Colab (2026-12-07 to 2026-12-11), judged by t
 * The source files stay: `gate1_contrast.py` imports `track_index` from `pifd_checks.py`, `gate2_e5_audit.py` imports
   `permutation_test` from `template_checks.py`, and `aggregate.py`, `fomixup.py` and `dat.py` import the colour modules.
 * `docs/CODE_OVERVIEW.md` is the final description of the code and covers only the pipeline and the E7 analyses.
+
+## N36. Colour-aware and PIFD cells restored in the notebook (2026-12-14)
+* At the student's request the colour-aware cells (CLAUDE.md §14; 10 cells, removed in N28) and the PIFD Phase 0 cells
+  (N30; 2 cells, removed in N35) were appended to the end of `notebooks/colab_runner_v2.ipynb`, with the text they had
+  when they were removed (47 → 59 cells). No other cell was changed. The TDS-AT and vMF cells stay out.
+* The conclusions do not change: the colour-aware motivation is not supported (N24, N27) and PIFD is NO-GO (N34).

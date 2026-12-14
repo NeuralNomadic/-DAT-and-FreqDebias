@@ -32,9 +32,9 @@ explains every cell, what `train_eval()` does inside training and evaluation, ea
 storage and resuming, and the output folder. GitHub shows HTML as source: download the file and open it in a
 browser (the diagrams need an internet connection to render).
 
-## Closed extensions (not in the notebook; run from the command line)
-Both were tested with a Phase 0 check and closed as negative results; their cells were removed from the notebook
-(NOTES.md N28), the code stays.
+## Closed extensions
+Both were tested with a Phase 0 check and closed as negative results. The colour-aware cells are at the end of the
+notebook again (NOTES.md N36); the vMF check runs from the command line only (N28).
 * **Colour-aware frequency mixing** (`CLAUDE.md` §14, `NOTES.md` N23, N24, N27): diagnosis
   `python -m src.colour_groups --out OUT [--seed k]`; training `python -m src.train --config configs/E5_fd_at_ca.yaml`
   (or `E6_dat_ca.yaml`) then `src.evaluate`, as for any run; grid `python -m src.make_grids --which ca`.
@@ -47,13 +47,13 @@ training): Checks 0.1-0.3 on existing results before any TDS run is built. Masks
 definitions, pass rules and the choices the specification leaves open in `NOTES.md` N28. Result: gate CLOSED (N29).
 
 ## Phase 0 for PIFD (physical-instance frequency debiasing)
-Closed (NO-GO, N34), not in the notebook (N35): `python -m src.pifd_checks --data DATA --out OUT` (no training; loads the seed-0
+Closed (NO-GO, N34); last cells of the notebook (N36), or `python -m src.pifd_checks --data DATA --out OUT` (no training; loads the seed-0
 `best.pt` of E0, E3, E5, E6; GPU recommended): does GTSRB's track structure (same physical sign) guide amplitude
 perturbation better than random or same-class mixing? Outputs in `OUT/results/pifd/`; definitions and pass rules in
 `NOTES.md` N30.
 
 ## Confusion analysis
-Last cells of the notebook, or `python -m src.confusion --data DATA --out OUT` (GPU recommended): saves the predicted
+In the notebook, or `python -m src.confusion --data DATA --out OUT` (GPU recommended): saves the predicted
 class of every test image, clean and under PGD-20, for E1, E3, E5, E6 (`runs/<EXP>/seed<k>/predictions.pt`), then
 writes confusion matrices, the most frequent wrong classes for the white signs and other focus classes, white-sign
 flips relative to E3 and accuracy by brightness to `OUT/results/confusion/`. Descriptive; `NOTES.md` N31.

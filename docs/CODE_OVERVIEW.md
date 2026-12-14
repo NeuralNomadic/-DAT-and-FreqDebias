@@ -76,7 +76,7 @@ schedule, optimiser and backbone, and differ only in the second branch. All thes
 | `README.md` | – | Short run instructions and credits | – |
 | `configs/_defaults.yaml` | 20 | Settings shared by every run | 4 |
 | `configs/E0…E7, A1…A6.yaml` | 4–13 | One file per experiment | 4 |
-| `notebooks/colab_runner_v2.ipynb` | 47 cells | Colab driver | 21 |
+| `notebooks/colab_runner_v2.ipynb` | 59 cells | Colab driver | 21 |
 | **Building blocks** | | | |
 | `src/common.py` | 142 | Seeds, config loading, atomic writes, RNG state, environment record, float32 context | 4, 15, 24 |
 | `src/data.py` | 325 | Download, 32×32 caches, split files, augmentation, dataset class, synthetic data | 5 |
@@ -888,7 +888,7 @@ only seeds that both runs have. One class of P1 did not recover: class 32 (−1.
 
 ## 21. Colab notebook
 
-`notebooks/colab_runner_v2.ipynb`, 47 cells. It contains no mathematics; it only starts the scripts. Each code cell has a
+`notebooks/colab_runner_v2.ipynb`, 59 cells. It contains no mathematics; it only starts the scripts. Each code cell has a
 text cell in front that explains it.
 
 | Cells | Content |
@@ -910,6 +910,7 @@ text cell in front that explains it.
 | 39–40 | Confusion analysis |
 | 41–42 | Gates 1 and 2 |
 | 43–46 | E7: explanation, seed 0, check and tables, seeds 1 and 2 |
+| 47–58 | Closed side studies, not part of the pipeline (`NOTES.md` N36) |
 
 - **Every session:** run cells 1–12, then the cell you need.
 - `train_eval(exp, seed)` = train with `--resume` → evaluate → upload → print a summary.
