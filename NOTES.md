@@ -529,3 +529,90 @@ below are fixed before E7 is trained. Code: `src/methods/fd.py` (two switches), 
   - One seed: differences under about 1 point are noise (§14.4).
   - Both outcomes are reportable: recovery means the E5/E6 gap was largely an adaptation artefact of E5;
     no recovery points to DAT's learned generator. Do not describe E7 as novel (§13).
+
+## N34. Results: PIFD, confusion analysis, Gates 1-2, and E7 at three seeds (2026-12-11)
+Outputs pasted by the student from Colab (2026-12-07 to 2026-12-11), judged by the rules fixed in N30, N32 and N33.
+
+* **PIFD Phase 0 (N30): NO-GO.**
+  - H1 PASS: R = 0.470 for the real tracks vs 0.968 shuffled (tracks are much tighter than random same-class groups).
+  - H2 PASS: Spearman(π_train, π_val) = 0.925 against a noise ceiling of 0.935.
+  - H3 FAIL, in the reverse direction: E0 margin, same-instance minus same-class donor, at matched δ = 0.04 (M = 1):
+    −0.266, 95 % cluster interval [−0.382, −0.165]. Unmatched (λ = 0.5) the same difference is +0.316: the apparent
+    advantage of same-instance donors came only from their smaller perturbation. Rule N30 → NO-GO.
+  - Within-track variation is mostly high-frequency (DC within-share 0.12). The nuisance-mask rows (M = top-35 % π)
+    have no target reachable for all donors (n = 0) and are display only. PIFD is not built.
+* **Confusion analysis (N31), descriptive.** Seeds pooled; white = classes 6, 32, 41, 42 (360 test images).
+  - Against E3 on clean white signs, E5 loses 108 images and gains 18 (net −90), going mainly to 41 (35), 5 (18),
+    10 (18) and 32 (11). E6 is net +93, E1 +28.
+  - 42 → 41 on clean images: E5 22.6 %, E3 11.1 %, E6 0.4 %.
+  - White-sign clean accuracy by luminance tercile (dark / mid / bright): E5 54.2 / 77.5 / 77.8, E3 64.2 / 80.0 / 90.3,
+    E6 75.3 / 86.7 / 98.3. The other classes are level across runs, so E5's loss is specific to white signs and
+    present at every brightness, not a darkness effect.
+  - Under PGD-20 very dark images drift to class 10 (≈ 50 % of 19 → 10; also 39, 30; E5 6 → 10 27.8 %). Dark white
+    signs score 0 % under PGD-20 for E3, E5 and E6 (E1 13.3 %).
+* **Gate 1 (N32): INCONCLUSIVE, close to FAIL.**
+  - Condition 1 not met: within-class AUROC of −z_σ / −z_μ is 0.53–0.57 (best 0.589, just above the 0.58 FAIL bound);
+    raw −μ_Y reaches 0.70, i.e. the effect is mostly between classes.
+  - Condition 2 met: ρ_cliff = 4.37. The cliff sits in the lowest-contrast decile, whose median σ_Y (0.029) is below
+    ε = 8/255 ≈ 0.031: there an ε-perturbation can cover the whole sign, so robustness is close to ill-posed. D1
+    PGD-20 ≈ 12 %, AutoAttack ≈ 6.5 %.
+  - Condition 3 met only statistically: z_σ has the wrong sign (β ≈ +0.9); z_μ β ≈ −0.55 with a non-significant
+    partial Spearman; the strongest predictor is z_Lap (β ≈ −1.6, AUROC 0.65), which is unnormalised and partly
+    measures contrast. Visual check mixed: failures of 19, 39, 9 are very dark (two class-9 images backlit); class-27
+    failures are oversaturated / red-shifted with large ROIs.
+  - Validation tracks: Spearman(track σ_Y or μ_Y, track accuracy) ≈ 0.13–0.25.
+  - Reading: no support for a contrast-targeted method; the dark tail (σ_Y < ε) is reported descriptively.
+* **Gate 2 (N32): PASS** (conditions 1, 2 and 3).
+  - Retention white vs blue/yellow: r_E5 0.221 vs 0.737, r_E3 0.330 vs 0.747; exact permutation p = 0.0014. The E3
+    control shows the same pattern, so the images, not E5's BN-B, cause it. Starvation is not white-only: the
+    bottom 10 include red classes 24, 20, 29, 5, 8, 7 (20 and 5 at r ≈ 0 without an accuracy loss).
+  - Spearman(r_E5, E5 − E6): PGD-20 +0.604 (p 1.8e-5), clean +0.32 (p 0.036). Against E3: clean +0.17 (n.s.),
+    PGD-20 +0.38. Class difficulty may contribute; a partial correlation controlling for E3's per-class accuracy was
+    not run.
+  - Gradient shares: (g3 + g4)/(g1 + g2) = 0.0066 for E5; g_JS/(g1 + g2) = 0.204 for E6.
+* **Decision (student, 2026-12-07).** INCONCLUSIVE / PASS is outside the N32 matrix. The student chose to build E7
+  (E5 + keep-all + τ²) with criteria fixed in N33 before training.
+* **E7 (N33), seeds 0, 1, 2: RECOVERS (localised), no caveats.**
+  - F1 met: `l_at_xtilde − l_at_x` = +0.170 / +0.170 / +0.171 (E5: −0.231 / −0.232 / −0.232).
+  - F2 met: (g3 + g4)/(g1 + g2) = 0.0838 for E7 vs 0.0066 for E5, seed 0, same batches (E6's JS share: 0.204).
+  - P1 met: per-class PGD-20 E7 − E5 (3-seed mean) over S = {6, 42, 32, 30, 8, 29} +8.35 vs +0.21 on the other 37
+    classes; statistic +8.14, permutation p < 1/20,001. Per class: 6 +6.23, 42 +5.93, 32 −1.67, 30 +6.66, 8 +14.81,
+    29 +18.15 (E6 − E5: +6.67, +7.04, +12.22, +8.00, +12.52, +12.59). Class 32 does not recover.
+  - P2: Spearman(r_E5, PGD-20 E7 − E5) = −0.591, p < 0.0001: classes E5 starved most recover most. This test does not
+    depend on the post-hoc choice of S and is the strongest evidence that starvation caused E5's per-class losses.
+  - Headline (seed-matched means over 0-2):
+
+    | Metric | E7 − E5 | E7 − E6 |
+    | --- | --- | --- |
+    | Clean | +0.75 | −0.61 |
+    | PGD-20 | +1.25 | +0.61 |
+    | AutoAttack | +1.40 | +0.43 |
+    | Corruption mean | +1.68 | +1.68 |
+
+  - Seeds 1 / 2 (measured): clean 92.72 / 91.75, PGD-20 69.11 / 68.56, PGD-100 68.11 / 67.89, CW∞ 66.52 / 65.87,
+    AutoAttack 63.70 / 63.35 (APGD-T the strongest single attack, Square 69.15 / 68.10), corruption mean 64.52 /
+    63.30, patch-6px 57.45 / 56.60; best epoch 60 / 52. All §7.1 sanity checks pass.
+  - Reading: E7 is level with E6 on adversarial robustness (the +0.43 AutoAttack difference is within seed noise,
+    E6 std 0.28), ~1.7 points better on corruptions and ~0.6 lower on clean images. The 0.97-point AutoAttack gap
+    between E5 and E6 (H3) was largely caused by two defects of E5's adaptation to adversarial training, not by
+    DAT's learned generator. H3 is restated accordingly in the thesis: DAT beats FreqDebias-AT as specified in §5.6,
+    not a corrected FreqDebias-AT.
+* **Caveats.**
+  - E7 changes two things; how much each contributes is not separated. A4 (keep-all only) gives A4 − E5
+    (starvation) and E7 − A4 (τ²). P2 points to starvation as the main driver of the per-class recovery.
+  - E7 was designed after analyses that used per-class test results (confusion, Gate 2 Δ). Model selection stayed
+    on validation PGD-20 and the AutoAttack rule was fixed before training, but this test-informed design is stated
+    in the thesis.
+  - sec/epoch: E7 logged ~106 s/epoch, E5 seed 0 ~255 s, although E7 does more work per batch; most likely the
+    runs used different GPUs (not yet checked: the `gpu` field of each metrics.json). Until checked, `table_cost` is
+    not comparable across them.
+  - Do not describe E7 as novel (§13): it is a corrected adaptation of FreqDebias to adversarial training.
+* **Next.** A4 seed 0; class 32 in the confusion analysis; `src.aggregate` re-run so the tables include E7 s0-2.
+
+## N35. TDS and PIFD cells removed from the notebook; final code overview (2026-12-14)
+* At the student's request the cells of the two closed ideas, the TDS-AT gate (N28, N29) and PIFD Phase 0 (N30, N34),
+  were removed from `notebooks/colab_runner_v2.ipynb` (4 cells, now 47). The colour-aware and vMF cells were already
+  removed (N28). No other cell was changed.
+* The source files stay: `gate1_contrast.py` imports `track_index` from `pifd_checks.py`, `gate2_e5_audit.py` imports
+  `permutation_test` from `template_checks.py`, and `aggregate.py`, `fomixup.py` and `dat.py` import the colour modules.
+* `docs/CODE_OVERVIEW.md` is the final description of the code and covers only the pipeline and the E7 analyses.
